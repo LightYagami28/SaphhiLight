@@ -1,0 +1,11 @@
+node_modules/
+dist/
+.env
+*.sqlite
+*.sqlite3
+data/*.db
+data/sessions.sqlite
+*.log
+.vscode/*.log
+.DS_Store
+Thumbs.db

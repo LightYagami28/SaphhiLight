@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+<head><%- include('partials/head') %></head>
+<body data-csrf-token="<%= csrfToken %>" data-guild-id="<%= guildId %>">
+  <div class="app-layout">
+    <%- include('partials/nav') %>
+    <div class="content">
+      <h1>Appeals</h1>
+      <p class="muted">Create forms with <code>/appealform create</code> in Discord, then publish them and share the link with punished users.</p>
+      <div class="card">
+        <h2>Forms</h2>
+        <table>
+          <thead><tr><th>ID</th><th>Name</th><th>Published</th><th>Public link</th></tr></thead>
+          <tbody>
+            <% forms.forEach(function(f) { %>
+              <tr>
+                <td><%= f.id %></td>
+                <td><%= f.name %></td>
+                <td><span class="badge <%= f.published ? 'on' : 'off' %>"><%= f.published ? 'Yes' : 'No' %></span></td>
+                <td><% if (f.published) { %><a href="/appeal/<%= guildId %>/<%= f.id %>" target="_blank">/appeal/<%= guildId %>/<%= f.id %></a><% } %></td>
+              </tr>
+            <% }); %>
+          </tbody>
+        </table>
+      </div>
+      <div class="card">
+        <h2>Pending Submissions</h2>
+        <table>
+          <thead><tr><th>ID</th><th>User</th><th>Answer</th><th>Actions</th></tr></thead>
+          <tbody id="submissions-body">
+            <% submissions.forEach(function(s) { %>
+              <tr data-id="<%= s.id %>">
+                <td><%= s.id %></td>
+                <td><%= s.userId %></td>
+                <td><%= Object.values(s.answers)[0] %></td>
+                <td>
+                  <button class="btn resolve-btn" data-status="accepted">Accept</button>
+                  <button class="btn danger resolve-btn" data-status="rejected">Reject</button>
+                </td>
+              </tr>
+            <% }); %>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+  <script src="/js/api.js"></script>
+  <script src="/js/appeals.js"></script>
+</body>
+</html>

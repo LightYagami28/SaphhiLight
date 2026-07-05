@@ -1,0 +1,17 @@
+<!doctype html>
+<html lang="en">
+<head><%- include('partials/head') %></head>
+<body>
+  <div class="app-layout">
+    <%- include('partials/nav') %>
+    <div class="content">
+      <h1><%= summary ? summary.name : 'Server' %></h1>
+      <p class="muted"><%= summary ? summary.memberCount + ' members' : 'Could not load live server info - is the bot in this server?' %></p>
+      <div class="card">
+        <h2>Modules</h2>
+        <p class="muted">Use the sidebar to configure moderation, auto-moderation, welcome messages, logging, social notifications, and more. Everything here is also configurable directly in Discord via slash commands (<code>/general</code>, <code>/automod</code>, <code>/modsettings</code>, <code>/logging</code>, <code>/joinroles</code>, <code>/reactionroles</code>, <code>/welcome</code>, <code>/roleconnections</code>, <code>/social</code>, <code>/customcommand</code>, <code>/template</code>, <code>/appealform</code>, <code>/branding</code>).</p>
+      </div>
+    </div>
+  </div>
+</body>
+</html>

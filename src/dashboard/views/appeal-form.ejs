@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+<head><%- include('partials/head') %></head>
+<body>
+  <div class="content" style="max-width: 600px; margin: 0 auto;">
+    <h1><%= form.name %></h1>
+    <% if (form.description) { %><p class="muted"><%= form.description %></p><% } %>
+
+    <% if (!loggedIn) { %>
+      <div class="card">
+        <p>You must log in with Discord to submit an appeal.</p>
+        <a class="btn" href="/auth/discord">Login with Discord</a>
+      </div>
+    <% } else if (blocked) { %>
+      <div class="card">
+        <p>You are currently blocked from submitting appeals on this server.</p>
+      </div>
+    <% } else { %>
+      <form method="post" action="/appeal/<%= form.guildId %>/<%= form.id %>">
+        <input type="hidden" name="_csrf" value="<%= csrfToken %>" />
+        <% form.sections.forEach(function(section) { %>
+          <div class="form-row">
+            <label for="s-<%= section.id %>"><%= section.label %><%= section.required ? ' *' : '' %></label>
+            <% if (section.type === 'text') { %>
+              <p><%= section.label %></p>
+            <% } else if (section.type === 'checkbox') { %>
+              <input type="checkbox" id="s-<%= section.id %>" name="<%= section.id %>" <%= section.required ? 'required' : '' %> />
+            <% } else { %>
+              <textarea id="s-<%= section.id %>" name="<%= section.id %>" <%= section.required ? 'required' : '' %>></textarea>
+            <% } %>
+          </div>
+        <% }); %>
+        <button class="btn" type="submit">Submit appeal</button>
+      </form>
+    <% } %>
+  </div>
+</body>
+</html>

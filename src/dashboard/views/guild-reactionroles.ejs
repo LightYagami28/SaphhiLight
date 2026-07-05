@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+<head><%- include('partials/head') %></head>
+<body>
+  <div class="app-layout">
+    <%- include('partials/nav') %>
+    <div class="content">
+      <h1>Reaction Roles</h1>
+      <p class="muted">Manage these with <code>/reactionroles create|addentry|list|delete</code> in Discord.</p>
+      <div class="card">
+        <table>
+          <thead><tr><th>ID</th><th>Channel</th><th>Mode</th><th>Entries</th></tr></thead>
+          <tbody>
+            <% messages.forEach(function(m) { %>
+              <tr>
+                <td><%= m.id %></td>
+                <td>#<%= m.channelId %></td>
+                <td><%= m.mode %></td>
+                <td><%= m.entries.map(function(e){ return e.emoji + ' -> ' + e.roleId; }).join(', ') %></td>
+              </tr>
+            <% }); %>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</body>
+</html>
