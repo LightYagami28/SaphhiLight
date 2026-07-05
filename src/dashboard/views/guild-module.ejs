@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+<head><%- include('partials/head') %></head>
+<body data-csrf-token="<%= csrfToken %>" data-guild-id="<%= guildId %>" data-module="<%= def.key %>" data-supports-toggle="<%= def.supportsToggle %>">
+  <div class="app-layout">
+    <%- include('partials/nav') %>
+    <div class="content">
+      <h1><%= def.title %></h1>
+      <p class="muted"><%= def.description %></p>
+
+      <div class="card">
+        <h2>Add new</h2>
+        <form id="create-form">
+          <% def.createFields.forEach(function(f) { %>
+            <div class="form-row">
+              <label for="field-<%= f.name %>"><%= f.label %></label>
+              <% if (f.type === 'textarea') { %>
+                <textarea id="field-<%= f.name %>" name="<%= f.name %>"></textarea>
+              <% } else if (f.type === 'checkbox') { %>
+                <input type="checkbox" id="field-<%= f.name %>" name="<%= f.name %>" />
+              <% } else if (f.type === 'select') { %>
+                <select id="field-<%= f.name %>" name="<%= f.name %>">
+                  <% (f.options || []).forEach(function(o) { %>
+                    <option value="<%= o.value %>"><%= o.label %></option>
+                  <% }); %>
+                </select>
+              <% } else if (f.type === 'channel') { %>
+                <select id="field-<%= f.name %>" name="<%= f.name %>">
+                  <option value="">-- select --</option>
+                  <% channels.forEach(function(ch) { %>
+                    <option value="<%= ch.id %>">#<%= ch.name %></option>
+                  <% }); %>
+                </select>
+              <% } else if (f.type === 'role') { %>
+                <select id="field-<%= f.name %>" name="<%= f.name %>">
+                  <option value="">-- select --</option>
+                  <% roles.forEach(function(r) { %>
+                    <option value="<%= r.id %>"><%= r.name %></option>
+                  <% }); %>
+                </select>
+              <% } else { %>
+                <input type="<%= f.type === 'number' ? 'number' : 'text' %>" id="field-<%= f.name %>" name="<%= f.name %>" />
+              <% } %>
+            </div>
+          <% }); %>
+          <button class="btn" type="submit">Create</button>
+          <span id="create-status" class="muted"></span>
+        </form>
+      </div>
+
+      <div class="card">
+        <h2>Existing</h2>
+        <table id="items-table" data-columns='<%- JSON.stringify(def.columns.map(function(c){ return c.key; })) %>'>
+          <thead>
+            <tr>
+              <% def.columns.forEach(function(c) { %><th><%= c.label %></th><% }); %>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+  <script src="/js/api.js"></script>
+  <script src="/js/module.js"></script>
+</body>
+</html>

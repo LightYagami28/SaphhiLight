@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+<head><%- include('partials/head') %></head>
+<body data-csrf-token="<%= csrfToken %>" data-guild-id="<%= guildId %>">
+  <div class="app-layout">
+    <%- include('partials/nav') %>
+    <div class="content">
+      <h1>Logging</h1>
+      <p class="muted">Pick a channel per event category. Leave blank + unchecked to disable.</p>
+      <div class="card">
+        <table>
+          <thead><tr><th>Category</th><th>Channel</th><th>Enabled</th><th></th></tr></thead>
+          <tbody>
+            <% categories.forEach(function(cat) { %>
+              <tr data-category="<%= cat %>">
+                <td><%= cat %></td>
+                <td>
+                  <select class="channel-select">
+                    <option value="">-- none --</option>
+                    <% channels.forEach(function(ch) { %>
+                      <option value="<%= ch.id %>" <%= config[cat].channelId === ch.id ? 'selected' : '' %>>#<%= ch.name %></option>
+                    <% }); %>
+                  </select>
+                </td>
+                <td><input type="checkbox" class="enabled-check" <%= config[cat].enabled ? 'checked' : '' %> /></td>
+                <td><button class="btn secondary save-row" type="button">Save</button></td>
+              </tr>
+            <% }); %>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+  <script src="/js/api.js"></script>
+  <script src="/js/logging.js"></script>
+</body>
+</html>

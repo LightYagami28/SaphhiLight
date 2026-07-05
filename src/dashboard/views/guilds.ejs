@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en">
+<head><%- include('partials/head') %></head>
+<body>
+  <div class="content" style="max-width: 1000px; margin: 0 auto;">
+    <h1>Your servers</h1>
+    <p class="muted">Signed in as <%= username %>. Showing servers where you have Manage Server permission.</p>
+    <div class="guild-grid">
+      <% guilds.forEach(function(g) { %>
+        <a class="guild-card" href="/guilds/<%= g.id %>">
+          <img src="<%= g.icon ? `https://cdn.discordapp.com/icons/${g.id}/${g.icon}.png` : '/img/default-icon.png' %>" alt="" onerror="this.style.display='none'" />
+          <div><%= g.name %></div>
+        </a>
+      <% }); %>
+    </div>
+    <form method="post" action="/auth/logout" style="margin-top: 2rem;">
+      <input type="hidden" name="_csrf" value="<%= csrfToken %>" />
+      <button class="btn secondary" type="submit">Log out</button>
+    </form>
+  </div>
+</body>
+</html>

@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+<head><%- include('partials/head') %></head>
+<body data-csrf-token="<%= csrfToken %>" data-guild-id="<%= guildId %>">
+  <div class="app-layout">
+    <%- include('partials/nav') %>
+    <div class="content">
+      <h1>Custom Branding</h1>
+      <p class="muted">Run this server on your own dedicated bot instance with a custom name, avatar and status.</p>
+      <div class="card">
+        <p>Current status: <span class="badge <%= branding.status === 'active' ? 'on' : 'off' %>"><%= branding.status %></span> <% if (branding.tier) { %>(<%= branding.tier %>)<% } %></p>
+        <% if (branding.status === 'active') { %>
+          <p class="muted">Attach your bot token with <code>/branding settoken</code> in Discord, then set an identity with <code>/branding setidentity</code>.</p>
+        <% } %>
+      </div>
+      <div class="card">
+        <h2>Plans</h2>
+        <div class="pricing-grid">
+          <% tiers.forEach(function(t) { %>
+            <div class="tier-card">
+              <div><%= t.label %></div>
+              <div class="price">&euro;<%= t.monthlyEUR %>/mo</div>
+              <div class="muted">&euro;<%= t.yearlyEUR %>/yr</div>
+              <button class="btn checkout-btn" data-tier="<%= t.key %>" data-period="monthly" type="button">Subscribe monthly</button>
+              <button class="btn secondary checkout-btn" data-tier="<%= t.key %>" data-period="yearly" type="button">Subscribe yearly</button>
+            </div>
+          <% }); %>
+        </div>
+        <p id="status" class="muted"></p>
+      </div>
+    </div>
+  </div>
+  <script src="/js/api.js"></script>
+  <script src="/js/branding.js"></script>
+</body>
+</html>

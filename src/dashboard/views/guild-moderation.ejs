@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+<head><%- include('partials/head') %></head>
+<body data-csrf-token="<%= csrfToken %>" data-guild-id="<%= guildId %>">
+  <div class="app-layout">
+    <%- include('partials/nav') %>
+    <div class="content">
+      <h1>Moderation Settings</h1>
+      <div class="card">
+        <form id="mod-form">
+          <div class="form-row"><label><input type="checkbox" name="dmOnPunish" <%= settings.dmOnPunish ? 'checked' : '' %> /> DM users when punished</label></div>
+          <div class="form-row"><label><input type="checkbox" name="dmOnUnpunish" <%= settings.dmOnUnpunish ? 'checked' : '' %> /> DM users when unpunished</label></div>
+          <div class="form-row"><label><input type="checkbox" name="mandatoryReason" <%= settings.mandatoryReason ? 'checked' : '' %> /> Require a reason for every punishment</label></div>
+          <div class="form-row"><label><input type="checkbox" name="useDiscordTimeout" <%= settings.useDiscordTimeout ? 'checked' : '' %> /> Use Discord's native timeout for mutes</label></div>
+          <button class="btn" type="submit">Save</button>
+          <span id="status" class="muted"></span>
+        </form>
+      </div>
+      <div class="card">
+        <h2>Immune Roles</h2>
+        <p class="muted">Manage these with <code>/modsettings immune add|remove|list</code> in Discord.</p>
+        <table>
+          <thead><tr><th>Role</th><th>Scope</th></tr></thead>
+          <tbody>
+            <% immuneRoles.forEach(function(r) { %>
+              <tr><td><%= r.roleId %></td><td><%= r.scope %></td></tr>
+            <% }); %>
+          </tbody>
+        </table>
+      </div>
+      <div class="card">
+        <h2>Recent Cases</h2>
+        <div id="cases"></div>
+      </div>
+    </div>
+  </div>
+  <script src="/js/api.js"></script>
+  <script src="/js/moderation.js"></script>
+</body>
+</html>
