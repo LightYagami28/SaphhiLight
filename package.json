@@ -6,7 +6,7 @@
   "private": true,
   "type": "commonjs",
   "scripts": {
-    "build": "tsc -p tsconfig.json && tsc-alias -p tsconfig.json && node scripts/copy-assets.js",
+    "build": "tsc -p tsconfig.json && node scripts/resolve-path-aliases.mjs && node scripts/copy-assets.js",
     "dev:bot": "tsx watch src/bot/index.ts",
     "dev:dashboard": "tsx watch src/dashboard/index.ts",
     "start:bot": "node dist/bot/index.js",
@@ -44,7 +44,6 @@
     "@types/express-session": "^1.18.0",
     "@types/node": "^26.6.4",
     "@types/node-cron": "^3.0.11",
-    "tsc-alias": "^1.9.0",
     "tsx": "^4.23.15",
     "typescript": "^5.6.3"
   }
