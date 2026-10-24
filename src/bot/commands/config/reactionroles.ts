@@ -8,6 +8,7 @@ import {
   getReactionRoleMessage,
 } from "@database/repositories/reactionRoles";
 import { successEmbed, infoEmbed, errorEmbed } from "@bot/utils/embeds";
+import { automatedRoleDenial } from "@bot/utils/roleAssignment";
 
 const command: SlashOnlyCommand = {
   kind: "slash",
@@ -80,6 +81,14 @@ const command: SlashOnlyCommand = {
 
       const config = getReactionRoleMessage(messageId);
       if (!config) return void interaction.reply({ embeds: [errorEmbed("No reaction-role config found for that message ID.")], ephemeral: true });
+      if (config.guildId !== guildId) return void interaction.reply({ embeds: [errorEmbed("No reaction-role config found for that message ID.")], ephemeral: true });
+
+      const denial = await automatedRoleDenial(interaction.guild, role.id, interaction.member);
+      if (denial) return void interaction.reply({ embeds: [errorEmbed(denial)], ephemeral: true });
+      if (removeRole) {
+        const removeDenial = await automatedRoleDenial(interaction.guild, removeRole.id, interaction.member);
+        if (removeDenial) return void interaction.reply({ embeds: [errorEmbed(removeDenial)], ephemeral: true });
+      }
 
       addReactionRoleEntry(config.id, emoji, role.id, removeRole ? [removeRole.id] : []);
 

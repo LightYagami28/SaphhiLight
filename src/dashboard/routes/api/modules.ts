@@ -1,4 +1,5 @@
 import { MODULES } from "@dashboard/modules";
+import { validateModuleCreate } from "@dashboard/moduleGuards";
 import { guildRouter, gid } from "@dashboard/routerHelpers";
 
 const router = guildRouter();
@@ -9,10 +10,16 @@ router.get("/:moduleKey", (req, res) => {
   res.json(def.list(gid(req)).map(def.toRow));
 });
 
-router.post("/:moduleKey", (req, res) => {
+router.post("/:moduleKey", async (req, res) => {
   const def = MODULES[req.params.moduleKey as string];
   if (!def) return void res.status(404).json({ error: "Unknown module" });
   try {
+    const body = req.body && typeof req.body === "object" ? (req.body as Record<string, unknown>) : {};
+    const verdict = await validateModuleCreate(def.key, gid(req), req.session.userId ?? "", body);
+    if (!verdict.ok) {
+      res.status(verdict.status).json({ error: verdict.error });
+      return;
+    }
     const created = def.create(gid(req), req.body);
     res.status(201).json(def.toRow(created));
   } catch (err) {

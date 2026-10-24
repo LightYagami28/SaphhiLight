@@ -4,6 +4,7 @@ import { listJoinRoles } from "@database/repositories/joinRoles";
 import { sendWelcomeMessage } from "@bot/modules/welcome/dispatcher";
 import { evaluateRoleConnectionsForMember } from "@bot/modules/roleconnections/evaluator";
 import { logModuleEvent } from "@bot/modules/logging/logger";
+import { addRoleIfAssignable } from "@bot/utils/roleAssignment";
 
 const event: BotEvent<"guildMemberAdd"> = {
   name: "guildMemberAdd",
@@ -21,7 +22,7 @@ const event: BotEvent<"guildMemberAdd"> = {
     const roles = listJoinRoles(member.guild.id).filter((r) => (member.user.bot ? r.isBotRole : !r.isBotRole && !r.userId) || r.userId === member.id);
     for (const role of roles) {
       if (role.requiresRulesScreening && member.pending) continue;
-      const apply = () => member.roles.add(role.roleId).catch(() => null);
+      const apply = () => addRoleIfAssignable(member, role.roleId).catch(() => null);
       if (role.delaySeconds > 0) setTimeout(apply, role.delaySeconds * 1000);
       else await apply();
     }

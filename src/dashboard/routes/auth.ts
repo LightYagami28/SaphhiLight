@@ -25,10 +25,20 @@ router.get("/discord/callback", authLimiter, async (req, res) => {
   try {
     const userId = await completeLogin(code);
     const user = getDashboardUser(userId)!;
+    await new Promise<void>((resolve, reject) => {
+      req.session.regenerate((err) => (err ? reject(err) : resolve()));
+    });
     req.session.userId = userId;
     req.session.username = user.username;
     req.session.avatarUrl = user.avatarUrl;
-    res.redirect("/guilds");
+    req.session.save((err) => {
+      if (err) {
+        console.error("[auth:callback] session save failed");
+        res.status(500).send("Login failed. Please try again.");
+        return;
+      }
+      res.redirect("/guilds");
+    });
   } catch (err) {
     console.error("[auth:callback]", err);
     res.status(500).send("Login failed. Please try again.");

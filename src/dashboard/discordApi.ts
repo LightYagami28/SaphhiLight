@@ -36,6 +36,56 @@ export async function fetchGuildRoles(guildId: string): Promise<SimpleRole[]> {
   return roles.filter((r) => r.name !== "@everyone").sort((a, b) => b.position - a.position).map((r) => ({ id: r.id, name: r.name, color: r.color, position: r.position }));
 }
 
+export interface ApiRoleRecord {
+  id: string;
+  position: number;
+  managed: boolean;
+  permissions: bigint;
+}
+
+let cachedBotUserId: string | null = null;
+
+export async function fetchBotUserId(): Promise<string | null> {
+  if (cachedBotUserId) return cachedBotUserId;
+  const me = await botGet<{ id: string }>("/users/@me");
+  if (!me?.id) return null;
+  cachedBotUserId = me.id;
+  return cachedBotUserId;
+}
+
+export async function fetchGuildRoleRecords(guildId: string): Promise<ApiRoleRecord[] | null> {
+  const roles = await botGet<{ id: string; position: number; managed?: boolean; permissions: string }[]>(`/guilds/${guildId}/roles`);
+  if (!roles) return null;
+  try {
+    return roles.map((role) => ({
+      id: role.id,
+      position: role.position,
+      managed: !!role.managed,
+      permissions: BigInt(role.permissions),
+    }));
+  } catch {
+    return null;
+  }
+}
+
+export async function fetchMemberRoleIds(guildId: string, userId: string): Promise<string[] | null> {
+  const member = await botGet<{ roles?: string[] }>(`/guilds/${guildId}/members/${userId}`);
+  if (!member || !Array.isArray(member.roles)) return null;
+  return member.roles;
+}
+
+export async function fetchGuildOwnerId(guildId: string): Promise<string | null> {
+  const guild = await botGet<{ owner_id?: string }>(`/guilds/${guildId}`);
+  return guild?.owner_id ?? null;
+}
+
+/** Channel lookup used to prove a social subscription target belongs to the guild being edited. */
+export async function fetchChannelGuild(channelId: string): Promise<{ guildId: string | null; type: number } | null> {
+  const channel = await botGet<{ guild_id?: string | null; type?: number }>(`/channels/${channelId}`);
+  if (!channel || typeof channel.type !== "number") return null;
+  return { guildId: channel.guild_id ?? null, type: channel.type };
+}
+
 export async function fetchGuildSummary(guildId: string): Promise<{ id: string; name: string; iconUrl: string | null; memberCount: number } | null> {
   const guild = await botGet<any>(`/guilds/${guildId}?with_counts=true`);
   if (!guild) return null;
