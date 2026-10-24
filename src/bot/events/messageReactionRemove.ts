@@ -1,5 +1,6 @@
 import { BotEvent } from "@bot/handlers/eventHandler";
 import { getReactionRoleMessage } from "@database/repositories/reactionRoles";
+import { addRoleIfAssignable, removeRoleIfAssignable } from "@bot/utils/roleAssignment";
 
 function emojiKey(emoji: { id: string | null; name: string | null }): string {
   return emoji.id ?? emoji.name ?? "";
@@ -24,9 +25,9 @@ const event: BotEvent<"messageReactionRemove"> = {
     if (!member) return;
 
     if (config.mode === "reversed") {
-      await member.roles.add(entry.roleId).catch(() => null);
+      await addRoleIfAssignable(member, entry.roleId).catch(() => false);
     } else {
-      await member.roles.remove(entry.roleId).catch(() => null);
+      await removeRoleIfAssignable(member, entry.roleId).catch(() => false);
     }
   },
 };

@@ -2,6 +2,7 @@ import { PermissionFlagsBits, SlashCommandBuilder } from "discord.js";
 import { SlashOnlyCommand } from "@bot/structures/command";
 import { upsertCustomCommand, getCustomCommand, deleteCustomCommand, listCustomCommands, CustomCommandActionType } from "@database/repositories/commands";
 import { successEmbed, infoEmbed, errorEmbed } from "@bot/utils/embeds";
+import { automatedRoleDenial } from "@bot/utils/roleAssignment";
 
 const ACTION_TYPES: CustomCommandActionType[] = ["send_channel", "send_specific_channel", "dm_user", "toggle_role", "add_role", "remove_role", "set_role"];
 
@@ -62,8 +63,16 @@ const command: SlashOnlyCommand = {
 
       const type = interaction.options.getString("type", true) as CustomCommandActionType;
       const content = interaction.options.getString("content") ?? undefined;
-      const channelId = interaction.options.getChannel("channel")?.id;
+      const channel = interaction.options.getChannel("channel");
       const roleId = interaction.options.getRole("role")?.id;
+      if (channel && (channel.guildId !== guildId || !channel.isTextBased())) {
+        return void interaction.reply({ embeds: [errorEmbed("Pick a text channel in this server.")], ephemeral: true });
+      }
+      const channelId = channel?.id;
+      if (roleId && (type === "toggle_role" || type === "add_role" || type === "remove_role" || type === "set_role")) {
+        const denial = await automatedRoleDenial(interaction.guild, roleId, interaction.member);
+        if (denial) return void interaction.reply({ embeds: [errorEmbed(denial)], ephemeral: true });
+      }
 
       const updated = upsertCustomCommand(guildId, name, { actions: [...existing.actions, { type, content, channelId, roleId }] });
       await interaction.reply({ embeds: [successEmbed(`Action added to \`${updated.name}\` (${updated.actions.length} total).`)] });

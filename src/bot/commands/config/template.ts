@@ -4,6 +4,7 @@ import { upsertTemplate, getTemplate, deleteTemplate, listTemplates } from "@dat
 import { CustomCommandActionType } from "@database/repositories/commands";
 import { buildTemplateMessage } from "@bot/modules/templates";
 import { successEmbed, infoEmbed, errorEmbed } from "@bot/utils/embeds";
+import { automatedRoleDenial } from "@bot/utils/roleAssignment";
 
 const ACTION_TYPES: CustomCommandActionType[] = ["send_channel", "dm_user", "toggle_role", "add_role", "remove_role"];
 const BUTTON_STYLES = ["Primary", "Secondary", "Success", "Danger"] as const;
@@ -79,6 +80,10 @@ const command: SlashOnlyCommand = {
       const actionType = interaction.options.getString("actiontype", true) as CustomCommandActionType;
       const content = interaction.options.getString("actioncontent") ?? undefined;
       const roleId = interaction.options.getRole("actionrole")?.id;
+      if (roleId && (actionType === "toggle_role" || actionType === "add_role" || actionType === "remove_role")) {
+        const denial = await automatedRoleDenial(interaction.guild, roleId, interaction.member);
+        if (denial) return void interaction.reply({ embeds: [errorEmbed(denial)], ephemeral: true });
+      }
 
       const buttons = [...(existing.content.buttons ?? []), { id: randomId(), label, style, action: { type: actionType, content, roleId } }];
       const updated = upsertTemplate(guildId, name, { ...existing.content, buttons }, existing.sticky, existing.scheduledAt);

@@ -29,14 +29,26 @@ document.addEventListener("DOMContentLoaded", function () {
       return;
     }
     var table = document.createElement("table");
-    table.innerHTML =
-      "<thead><tr><th>#</th><th>Type</th><th>User</th><th>Reason</th></tr></thead><tbody>" +
-      cases
-        .map(function (c) {
-          return "<tr><td>" + c.caseNumber + "</td><td>" + c.type + "</td><td>" + c.userId + "</td><td>" + (c.reason || "") + "</td></tr>";
-        })
-        .join("") +
-      "</tbody>";
+    var thead = document.createElement("thead");
+    var headRow = document.createElement("tr");
+    ["#", "Type", "User", "Reason"].forEach(function (label) {
+      var th = document.createElement("th");
+      th.textContent = label;
+      headRow.appendChild(th);
+    });
+    thead.appendChild(headRow);
+    var tbody = document.createElement("tbody");
+    cases.forEach(function (c) {
+      var tr = document.createElement("tr");
+      [c.caseNumber, c.type, c.userId, c.reason || ""].forEach(function (value) {
+        var td = document.createElement("td");
+        td.textContent = value == null ? "" : String(value);
+        tr.appendChild(td);
+      });
+      tbody.appendChild(tr);
+    });
+    table.appendChild(thead);
+    table.appendChild(tbody);
     container.appendChild(table);
   });
 });

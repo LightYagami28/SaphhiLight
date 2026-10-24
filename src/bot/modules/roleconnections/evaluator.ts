@@ -1,5 +1,6 @@
 import { GuildMember } from "discord.js";
 import { listRoleConnections } from "@database/repositories/roleConnections";
+import { addRoleIfAssignable, removeRoleIfAssignable } from "@bot/utils/roleAssignment";
 
 function conditionMet(member: GuildMember, condition: { roleId: string; has: boolean }): boolean {
   const memberHasRole = member.roles.cache.has(condition.roleId);
@@ -17,9 +18,9 @@ export async function evaluateRoleConnectionsForMember(member: GuildMember): Pro
     const hasMainRole = member.roles.cache.has(connection.mainRoleId);
 
     if (satisfied && !hasMainRole) {
-      await member.roles.add(connection.mainRoleId).catch(() => null);
+      await addRoleIfAssignable(member, connection.mainRoleId).catch(() => null);
     } else if (!satisfied && hasMainRole) {
-      await member.roles.remove(connection.mainRoleId).catch(() => null);
+      await removeRoleIfAssignable(member, connection.mainRoleId).catch(() => null);
     }
   }
 }

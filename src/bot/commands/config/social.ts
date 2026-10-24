@@ -41,6 +41,9 @@ const command: SlashOnlyCommand = {
       const platform = interaction.options.getString("platform", true) as any;
       const externalId = interaction.options.getString("externalid", true);
       const channel = interaction.options.getChannel("channel", true);
+      if (channel.guildId !== guildId || !channel.isTextBased()) {
+        return void interaction.reply({ embeds: [errorEmbed("Pick a text channel in this server.")], ephemeral: true });
+      }
       const pingRole = interaction.options.getRole("pingrole");
 
       const created = addSubscription({

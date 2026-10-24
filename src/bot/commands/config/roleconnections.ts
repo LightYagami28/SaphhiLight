@@ -2,6 +2,7 @@ import { PermissionFlagsBits, SlashCommandBuilder } from "discord.js";
 import { SlashOnlyCommand } from "@bot/structures/command";
 import { createRoleConnection, listRoleConnections, updateRoleConnection, deleteRoleConnection, RoleConnectionCondition } from "@database/repositories/roleConnections";
 import { successEmbed, infoEmbed, errorEmbed } from "@bot/utils/embeds";
+import { automatedRoleDenial } from "@bot/utils/roleAssignment";
 
 const command: SlashOnlyCommand = {
   kind: "slash",
@@ -44,6 +45,9 @@ const command: SlashOnlyCommand = {
         .filter((c) => c.roleId);
 
       if (!conditions.length) return void interaction.reply({ embeds: [errorEmbed("No valid conditions provided. Use `+roleId,-roleId`.")], ephemeral: true });
+
+      const denial = await automatedRoleDenial(interaction.guild, mainRole.id, interaction.member);
+      if (denial) return void interaction.reply({ embeds: [errorEmbed(denial)], ephemeral: true });
 
       const created = createRoleConnection({ guildId, mainRoleId: mainRole.id, logic, conditions, enabled: true });
       await interaction.reply({ embeds: [successEmbed(`Role connection created (ID \`${created.id}\`): ${mainRole} via ${logic} of ${conditions.length} condition(s).`)] });

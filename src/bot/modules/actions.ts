@@ -1,6 +1,7 @@
 import { GuildMember, GuildTextBasedChannel, TextChannel } from "discord.js";
 import { CustomCommandAction } from "@database/repositories/commands";
 import { applyVariables } from "@shared/variables";
+import { automatedRoleDenial } from "@bot/utils/roleAssignment";
 
 export interface ActionExecutionContext {
   member: GuildMember;
@@ -28,6 +29,28 @@ function ctxVariables(ctx: ActionExecutionContext) {
   };
 }
 
+async function changeRole(ctx: ActionExecutionContext, roleId: string, mode: "add" | "remove" | "toggle" | "set"): Promise<void> {
+  const denial = await automatedRoleDenial(ctx.member.guild, roleId);
+  if (denial) {
+    console.warn(`[actions] skipped role change in guild ${ctx.member.guild.id}: ${denial}`);
+    return;
+  }
+  if (mode === "add") {
+    await ctx.member.roles.add(roleId);
+    return;
+  }
+  if (mode === "remove") {
+    await ctx.member.roles.remove(roleId);
+    return;
+  }
+  if (mode === "toggle") {
+    if (ctx.member.roles.cache.has(roleId)) await ctx.member.roles.remove(roleId);
+    else await ctx.member.roles.add(roleId);
+    return;
+  }
+  await ctx.member.roles.set([...ctx.member.roles.cache.keys(), roleId]);
+}
+
 /** Executes a single custom-command/template action (send message, DM, role mutation). Shared by custom commands, templates, and their buttons/select menus. */
 export async function executeAction(action: CustomCommandAction, ctx: ActionExecutionContext): Promise<void> {
   const vars = ctxVariables(ctx);
@@ -46,20 +69,17 @@ export async function executeAction(action: CustomCommandAction, ctx: ActionExec
     case "dm_user":
       await ctx.member.send({ content: text || undefined }).catch(() => null);
       break;
-    case "toggle_role": {
-      if (!action.roleId) return;
-      if (ctx.member.roles.cache.has(action.roleId)) await ctx.member.roles.remove(action.roleId);
-      else await ctx.member.roles.add(action.roleId);
+    case "toggle_role":
+      if (action.roleId) await changeRole(ctx, action.roleId, "toggle");
       break;
-    }
     case "add_role":
-      if (action.roleId) await ctx.member.roles.add(action.roleId);
+      if (action.roleId) await changeRole(ctx, action.roleId, "add");
       break;
     case "remove_role":
-      if (action.roleId) await ctx.member.roles.remove(action.roleId);
+      if (action.roleId) await changeRole(ctx, action.roleId, "remove");
       break;
     case "set_role":
-      if (action.roleId) await ctx.member.roles.set([...ctx.member.roles.cache.keys(), action.roleId]);
+      if (action.roleId) await changeRole(ctx, action.roleId, "set");
       break;
   }
 }

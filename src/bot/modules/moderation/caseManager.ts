@@ -3,6 +3,7 @@ import { PunishmentType } from "@shared/constants";
 import * as ModRepo from "@database/repositories/moderation";
 import { getLoggingConfig } from "@database/repositories/logging";
 import { formatDurationMs } from "@shared/time";
+import { moderationHierarchyDenial } from "@shared/guildSafety";
 import { errorEmbed, infoEmbed, successEmbed } from "@bot/utils/embeds";
 import { EmbedBuilder } from "discord.js";
 
@@ -24,8 +25,31 @@ function punishmentEmbed(guild: Guild, type: PunishmentType, reason: string | un
   return infoEmbed(lines.join("\n"));
 }
 
+async function enforceModeratorHierarchy(guild: Guild, target: GuildMember | null, moderator: User): Promise<string | null> {
+  if (!target) return null;
+  const me = guild.members.me ?? (await guild.members.fetchMe().catch(() => null));
+  const actorMember = moderator.id === me?.id ? me : await guild.members.fetch(moderator.id).catch(() => null);
+  if (!actorMember) return "You must be a member of this server to do that.";
+  return moderationHierarchyDenial(
+    {
+      id: actorMember.id,
+      isOwner: actorMember.id === guild.ownerId,
+      highestRolePosition: actorMember.roles.highest.position,
+      isBot: actorMember.id === me?.id,
+    },
+    {
+      id: target.id,
+      isOwner: target.id === guild.ownerId,
+      highestRolePosition: target.roles.highest.position,
+      isBot: false,
+    },
+  );
+}
+
 export async function warnMember(guild: Guild, target: User, moderator: User, reason?: string): Promise<PunishResult> {
   const member = await guild.members.fetch(target.id).catch(() => null);
+  const hierarchy = await enforceModeratorHierarchy(guild, member, moderator);
+  if (hierarchy) return { ok: false, error: hierarchy };
   if (member && ModRepo.isRoleImmune(guild.id, [...member.roles.cache.keys()], "warn")) {
     return { ok: false, error: "This member is immune to warnings." };
   }
@@ -42,6 +66,8 @@ export async function warnMember(guild: Guild, target: User, moderator: User, re
 export async function muteMember(guild: Guild, target: User, moderator: User, durationMs: number, reason?: string): Promise<PunishResult> {
   const member = await guild.members.fetch(target.id).catch(() => null);
   if (!member) return { ok: false, error: "That user is not a member of this server." };
+  const hierarchy = await enforceModeratorHierarchy(guild, member, moderator);
+  if (hierarchy) return { ok: false, error: hierarchy };
   if (ModRepo.isRoleImmune(guild.id, [...member.roles.cache.keys()], "mute")) {
     return { ok: false, error: "This member is immune to mutes." };
   }
@@ -62,6 +88,8 @@ export async function muteMember(guild: Guild, target: User, moderator: User, du
 
 export async function unmuteMember(guild: Guild, target: User, moderator: User, reason?: string): Promise<PunishResult> {
   const member = await guild.members.fetch(target.id).catch(() => null);
+  const hierarchy = await enforceModeratorHierarchy(guild, member, moderator);
+  if (hierarchy) return { ok: false, error: hierarchy };
   if (member?.isCommunicationDisabled()) {
     await member.timeout(null, reason ?? "Unmuted").catch(() => null);
   }
@@ -77,6 +105,8 @@ export async function unmuteMember(guild: Guild, target: User, moderator: User, 
 export async function kickMember(guild: Guild, target: User, moderator: User, reason?: string): Promise<PunishResult> {
   const member = await guild.members.fetch(target.id).catch(() => null);
   if (!member) return { ok: false, error: "That user is not a member of this server." };
+  const hierarchy = await enforceModeratorHierarchy(guild, member, moderator);
+  if (hierarchy) return { ok: false, error: hierarchy };
   if (ModRepo.isRoleImmune(guild.id, [...member.roles.cache.keys()], "kick")) {
     return { ok: false, error: "This member is immune to kicks." };
   }
@@ -98,6 +128,8 @@ export async function kickMember(guild: Guild, target: User, moderator: User, re
 
 export async function banMember(guild: Guild, target: User, moderator: User, reason?: string, durationMs?: number, deleteMessageSeconds = 0): Promise<PunishResult> {
   const member = await guild.members.fetch(target.id).catch(() => null);
+  const hierarchy = await enforceModeratorHierarchy(guild, member, moderator);
+  if (hierarchy) return { ok: false, error: hierarchy };
   if (member && ModRepo.isRoleImmune(guild.id, [...member.roles.cache.keys()], "ban")) {
     return { ok: false, error: "This member is immune to bans." };
   }

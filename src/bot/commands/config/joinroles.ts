@@ -2,6 +2,7 @@ import { PermissionFlagsBits, SlashCommandBuilder } from "discord.js";
 import { SlashOnlyCommand } from "@bot/structures/command";
 import { listJoinRoles, addJoinRole, removeJoinRole } from "@database/repositories/joinRoles";
 import { successEmbed, infoEmbed, errorEmbed } from "@bot/utils/embeds";
+import { automatedRoleDenial } from "@bot/utils/roleAssignment";
 
 const command: SlashOnlyCommand = {
   kind: "slash",
@@ -29,6 +30,8 @@ const command: SlashOnlyCommand = {
 
     if (sub === "add") {
       const role = interaction.options.getRole("role", true);
+      const denial = await automatedRoleDenial(interaction.guild, role.id, interaction.member);
+      if (denial) return void interaction.reply({ embeds: [errorEmbed(denial)], ephemeral: true });
       const created = addJoinRole({
         guildId,
         roleId: role.id,
@@ -57,10 +60,15 @@ const command: SlashOnlyCommand = {
     if (sub === "sync") {
       await interaction.deferReply();
       const roles = listJoinRoles(guildId).filter((r) => !r.userId);
+      const skipped = new Set<string>();
+      for (const role of roles) {
+        const denial = await automatedRoleDenial(interaction.guild, role.roleId);
+        if (denial) skipped.add(role.roleId);
+      }
       const members = await interaction.guild.members.fetch();
       let count = 0;
       for (const member of members.values()) {
-        const applicable = roles.filter((r) => (member.user.bot ? r.isBotRole : !r.isBotRole));
+        const applicable = roles.filter((r) => (member.user.bot ? r.isBotRole : !r.isBotRole) && !skipped.has(r.roleId));
         for (const role of applicable) {
           if (!member.roles.cache.has(role.roleId)) {
             await member.roles.add(role.roleId).catch(() => null);
@@ -68,7 +76,8 @@ const command: SlashOnlyCommand = {
           }
         }
       }
-      await interaction.editReply({ embeds: [successEmbed(`Synced roles for ${members.size} member(s), ${count} role assignment(s) made.`)] });
+      const skippedNote = skipped.size ? ` ${skipped.size} role(s) skipped because they are not assignable.` : "";
+      await interaction.editReply({ embeds: [successEmbed(`Synced roles for ${members.size} member(s), ${count} role assignment(s) made.${skippedNote}`)] });
       return;
     }
   },
