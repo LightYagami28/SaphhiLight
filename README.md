@@ -11,7 +11,7 @@ independent, from-scratch implementation, not affiliated with that project.
 
 ## Stack
 
-- **Bot:** Node.js >= 22.19 + TypeScript 7 + [discord.js](https://discord.js.org) v14
+- **Bot:** Node.js >= 26 + TypeScript 7 + [discord.js](https://discord.js.org) v14
 - **Dashboard:** Express 5 + EJS 7 + vanilla JS (no frontend build step)
 - **Database:** SQLite via `better-sqlite3` (single file, zero external DB to run)
 - **Billing:** Stripe Checkout + webhooks (Custom Branding subscriptions)
@@ -124,7 +124,7 @@ Set `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, and the six `STRIPE_PRICE_TIER
 
 ## Requirements
 
-Node.js >= 22.19 and npm. No other services are required; Stripe, Supabase, Twitch and OpenAI are optional.
+Node.js >= 26 and npm. No other services are required; Stripe, Supabase, Twitch and OpenAI are optional.
 
 ## Testing and quality checks
 
