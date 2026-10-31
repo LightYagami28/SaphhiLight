@@ -38,7 +38,7 @@ Dashboard routes under `/auth`, `/guilds`, `/api`, `/appeal`; webhook `POST /web
 Configuration through the environment variables listed in `.env.example`.
 
 ## Stack (versions)
-Node.js >= 22.19, TypeScript 7.0, discord.js 14.28, Express 5.3, EJS 7.0, better-sqlite3 13.0,
+Node.js >= 26, TypeScript 7.0, discord.js 14.28, Express 5.3, EJS 7.0, better-sqlite3 13.0,
 undici 8.12 (also forced on transitive dependencies via `overrides`), dotenv 18.0, Stripe SDK 23.1,
 Supabase JS 2.118, helmet 8, express-rate-limit 8, csrf-csrf 4, node-cron 4.6, tsx 4.23.
 All dependencies are at the latest published version as of 2026-10-31.
@@ -55,3 +55,12 @@ output and rewrites path aliases with `scripts/resolve-path-aliases.mjs`.
 
 ## Roadmap
 Welcome images, template sharing, optional PostgreSQL, more automated tests for dashboard routes.
+
+## Dependency policy
+Code is kept in-house when small and testable: the YouTube Atom feed parser
+(`src/bot/modules/social/youtubeFeed.ts`, with tests) replaced `fast-xml-parser`. The remaining
+dependencies are kept on purpose: discord.js, Express, EJS, Stripe SDK, Supabase JS and
+better-sqlite3 are platform clients or engines; helmet, csrf-csrf, express-session and
+express-rate-limit are security-critical and must not be reimplemented; undici is the HTTP client
+(Node's built-in fetch lacks its timeouts and agent controls); node-cron and dotenv are tiny but
+well-tested and not worth a custom replacement.
