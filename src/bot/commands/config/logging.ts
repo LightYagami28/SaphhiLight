@@ -67,7 +67,10 @@ const command: SlashOnlyCommand = {
 
     if (!group && sub === "status") {
       const config = getLoggingConfig(guildId);
-      const lines = Object.entries(config).map(([cat, v]) => `\`${cat}\`: ${v.enabled && v.channelId ? `<#${v.channelId}>` : "disabled"}`);
+      const lines = Object.entries(config).map(([cat, v]) => {
+        const target = v.enabled && v.channelId ? `<#${v.channelId}>` : "disabled";
+        return `\`${cat}\`: ${target}`;
+      });
       await interaction.reply({ embeds: [infoEmbed(lines.join("\n"))] });
       return;
     }
@@ -82,7 +85,6 @@ const command: SlashOnlyCommand = {
         removeLoggingIgnore(guildId, type, id);
         await interaction.reply({ embeds: [successEmbed(`No longer ignoring ${type} \`${id}\`.`)] });
       }
-      return;
     }
   },
 };

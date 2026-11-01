@@ -10,9 +10,7 @@ const command: SimpleCommand = {
   requiredPermissions: [PermissionFlagsBits.ManageChannels, PermissionFlagsBits.Administrator],
   async execute(ctx) {
     const channels = ctx.guild.channels.cache.filter((c) => c.type === ChannelType.GuildText);
-    for (const channel of channels.values()) {
-      await channel.permissionOverwrites.edit(ctx.guild.roles.everyone, { SendMessages: false }).catch(() => null);
-    }
+    await Promise.all([...channels.values()].map((channel) => channel.permissionOverwrites.edit(ctx.guild.roles.everyone, { SendMessages: false }).catch(() => null)));
     await ctx.reply({ embeds: [successEmbed(`🔒 Locked ${channels.size} text channel(s).`)] });
   },
 };

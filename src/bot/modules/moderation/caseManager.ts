@@ -1,11 +1,9 @@
-import { Guild, GuildMember, PermissionFlagsBits, User } from "discord.js";
+import { EmbedBuilder, Guild, GuildMember, User } from "discord.js";
 import { PunishmentType } from "@shared/constants";
 import * as ModRepo from "@database/repositories/moderation";
-import { getLoggingConfig } from "@database/repositories/logging";
 import { formatDurationMs } from "@shared/time";
 import { moderationHierarchyDenial } from "@shared/guildSafety";
-import { errorEmbed, infoEmbed, successEmbed } from "@bot/utils/embeds";
-import { EmbedBuilder } from "discord.js";
+import { infoEmbed, successEmbed } from "@bot/utils/embeds";
 
 export interface PunishResult {
   ok: boolean;

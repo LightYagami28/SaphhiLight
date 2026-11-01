@@ -13,6 +13,108 @@ function parseActions(input: string): AutomodAction[] {
 
 const actionsOption = (o: any) => o.setName("actions").setDescription("Comma-separated: delete,warn,mute,kick,ban,report,message").setRequired(true);
 
+type Interaction = Parameters<SlashOnlyCommand["execute"]>[0];
+
+function buildRuleSpec(interaction: Interaction, sub: string): { type: string; config: Record<string, unknown> } {
+  const o = interaction.options;
+  switch (sub) {
+    case "addkeyword":
+      return { type: "keyword", config: { words: o.getString("words", true).split(","), regex: o.getBoolean("regex") ?? false } };
+    case "addspam":
+      return { type: "spam", config: { messageThreshold: o.getInteger("threshold", true) } };
+    case "addmentionspam":
+      return { type: "mention_spam", config: { mentionThreshold: o.getInteger("threshold", true) } };
+    case "addinvite":
+      return { type: "invite_link", config: {} };
+    case "addlink":
+      return { type: "link", config: {} };
+    default:
+      return { type: "ai", config: { sensitivity: o.getString("sensitivity", true) } };
+  }
+}
+
+async function addRule(interaction: Interaction, sub: string): Promise<void> {
+  const name = interaction.options.getString("name", true);
+  const actions = parseActions(interaction.options.getString("actions", true));
+  if (!actions.length) {
+    await interaction.reply({ embeds: [errorEmbed("No valid actions provided.")], ephemeral: true });
+    return;
+  }
+  const { type, config } = buildRuleSpec(interaction, sub);
+  const rule = createAutomodRule({
+    guildId: interaction.guildId,
+    name,
+    type: type as any,
+    enabled: true,
+    config,
+    actions,
+    includeRoles: [],
+    excludeRoles: [],
+    includeChannels: [],
+    excludeChannels: [],
+  });
+  await interaction.reply({ embeds: [successEmbed(`Rule **${rule.name}** created (ID \`${rule.id}\`).`)] });
+}
+
+function describeRule(r: ReturnType<typeof listAutomodRules>[number]): string {
+  const state = r.enabled ? "enabled" : "disabled";
+  return `\`#${r.id}\` **${r.name}** (${r.type}) - ${state} - actions: ${r.actions.join(", ")}`;
+}
+
+async function listRules(interaction: Interaction): Promise<void> {
+  const rules = listAutomodRules(interaction.guildId);
+  if (!rules.length) {
+    await interaction.reply({ embeds: [infoEmbed("No automod rules configured.")] });
+    return;
+  }
+  await interaction.reply({ embeds: [infoEmbed(rules.map(describeRule).join("\n"))] });
+}
+
+async function removeRule(interaction: Interaction): Promise<void> {
+  const ok = deleteAutomodRule(interaction.guildId, interaction.options.getInteger("id", true));
+  await interaction.reply({ embeds: [ok ? successEmbed("Rule deleted.") : errorEmbed("Rule not found.")] });
+}
+
+async function toggleRule(interaction: Interaction): Promise<void> {
+  const enabled = interaction.options.getBoolean("enabled", true);
+  const updated = updateAutomodRule(interaction.guildId, interaction.options.getInteger("id", true), { enabled });
+  const state = updated?.enabled ? "enabled" : "disabled";
+  await interaction.reply({ embeds: [updated ? successEmbed(`Rule ${state}.`) : errorEmbed("Rule not found.")] });
+}
+
+async function configureJoinGuard(interaction: Interaction): Promise<void> {
+  const o = interaction.options;
+  const patch: Record<string, unknown> = {};
+  const enabled = o.getBoolean("enabled");
+  const minAge = o.getInteger("minaccountagehours");
+  const blockAvatar = o.getBoolean("blockdefaultavatar");
+  const action = o.getString("action");
+  const logChannel = o.getChannel("logchannel");
+  if (enabled !== null) patch.enabled = enabled;
+  if (minAge !== null) patch.minAccountAgeHours = minAge;
+  if (blockAvatar !== null) patch.blockDefaultAvatar = blockAvatar;
+  if (action) patch.action = action;
+  if (logChannel) patch.logChannelId = logChannel.id;
+  const updated = updateJoinGuardConfig(interaction.guildId, patch as any);
+  const state = updated.enabled ? "enabled" : "disabled";
+  await interaction.reply({ embeds: [successEmbed(`Join Guard ${state}. Min age: ${updated.minAccountAgeHours}h, action: ${updated.action}.`)] });
+}
+
+async function joinGuardStatus(interaction: Interaction): Promise<void> {
+  const c = getJoinGuardConfig(interaction.guildId);
+  const logChannel = c.logChannelId ? `<#${c.logChannelId}>` : "None";
+  const text = `**Enabled:** ${c.enabled}\n**Min account age:** ${c.minAccountAgeHours}h\n**Block default avatar:** ${c.blockDefaultAvatar}\n**Action:** ${c.action}\n**Log channel:** ${logChannel}`;
+  await interaction.reply({ embeds: [infoEmbed(text)] });
+}
+
+const handlers: Record<string, (interaction: Interaction, sub: string) => Promise<void>> = {
+  "rule:list": listRules,
+  "rule:remove": removeRule,
+  "rule:toggle": toggleRule,
+  "joinguard:configure": configureJoinGuard,
+  "joinguard:status": joinGuardStatus,
+};
+
 const command: SlashOnlyCommand = {
   kind: "slash",
   category: "config",
@@ -109,103 +211,10 @@ const command: SlashOnlyCommand = {
         .addSubcommand((sub) => sub.setName("status").setDescription("View current Join Guard configuration")),
     ),
   async execute(interaction) {
-    const guildId = interaction.guildId;
     const group = interaction.options.getSubcommandGroup(false);
     const sub = interaction.options.getSubcommand();
-
-    if (group === "rule") {
-      if (sub.startsWith("add")) {
-        const name = interaction.options.getString("name", true);
-        const actions = parseActions(interaction.options.getString("actions", true));
-        if (!actions.length) return void interaction.reply({ embeds: [errorEmbed("No valid actions provided.")], ephemeral: true });
-
-        let type: any;
-        let config: Record<string, unknown> = {};
-        if (sub === "addkeyword") {
-          type = "keyword";
-          config = { words: interaction.options.getString("words", true).split(","), regex: interaction.options.getBoolean("regex") ?? false };
-        } else if (sub === "addspam") {
-          type = "spam";
-          config = { messageThreshold: interaction.options.getInteger("threshold", true) };
-        } else if (sub === "addmentionspam") {
-          type = "mention_spam";
-          config = { mentionThreshold: interaction.options.getInteger("threshold", true) };
-        } else if (sub === "addinvite") {
-          type = "invite_link";
-        } else if (sub === "addlink") {
-          type = "link";
-        } else if (sub === "addai") {
-          type = "ai";
-          config = { sensitivity: interaction.options.getString("sensitivity", true) };
-        }
-
-        const rule = createAutomodRule({
-          guildId,
-          name,
-          type,
-          enabled: true,
-          config,
-          actions,
-          includeRoles: [],
-          excludeRoles: [],
-          includeChannels: [],
-          excludeChannels: [],
-        });
-        await interaction.reply({ embeds: [successEmbed(`Rule **${rule.name}** created (ID \`${rule.id}\`).`)] });
-        return;
-      }
-
-      if (sub === "list") {
-        const rules = listAutomodRules(guildId);
-        if (!rules.length) return void interaction.reply({ embeds: [infoEmbed("No automod rules configured.")] });
-        await interaction.reply({
-          embeds: [infoEmbed(rules.map((r) => `\`#${r.id}\` **${r.name}** (${r.type}) - ${r.enabled ? "enabled" : "disabled"} - actions: ${r.actions.join(", ")}`).join("\n"))],
-        });
-        return;
-      }
-
-      if (sub === "remove") {
-        const ok = deleteAutomodRule(guildId, interaction.options.getInteger("id", true));
-        await interaction.reply({ embeds: [ok ? successEmbed("Rule deleted.") : errorEmbed("Rule not found.")] });
-        return;
-      }
-
-      if (sub === "toggle") {
-        const updated = updateAutomodRule(guildId, interaction.options.getInteger("id", true), { enabled: interaction.options.getBoolean("enabled", true) });
-        await interaction.reply({ embeds: [updated ? successEmbed(`Rule ${updated.enabled ? "enabled" : "disabled"}.`) : errorEmbed("Rule not found.")] });
-        return;
-      }
-    }
-
-    if (group === "joinguard") {
-      if (sub === "configure") {
-        const patch: any = {};
-        const enabled = interaction.options.getBoolean("enabled");
-        const minAge = interaction.options.getInteger("minaccountagehours");
-        const blockAvatar = interaction.options.getBoolean("blockdefaultavatar");
-        const action = interaction.options.getString("action");
-        const logChannel = interaction.options.getChannel("logchannel");
-        if (enabled !== null) patch.enabled = enabled;
-        if (minAge !== null) patch.minAccountAgeHours = minAge;
-        if (blockAvatar !== null) patch.blockDefaultAvatar = blockAvatar;
-        if (action) patch.action = action;
-        if (logChannel) patch.logChannelId = logChannel.id;
-        const updated = updateJoinGuardConfig(guildId, patch);
-        await interaction.reply({ embeds: [successEmbed(`Join Guard ${updated.enabled ? "enabled" : "disabled"}. Min age: ${updated.minAccountAgeHours}h, action: ${updated.action}.`)] });
-        return;
-      }
-      if (sub === "status") {
-        const c = getJoinGuardConfig(guildId);
-        await interaction.reply({
-          embeds: [
-            infoEmbed(
-              `**Enabled:** ${c.enabled}\n**Min account age:** ${c.minAccountAgeHours}h\n**Block default avatar:** ${c.blockDefaultAvatar}\n**Action:** ${c.action}\n**Log channel:** ${c.logChannelId ? `<#${c.logChannelId}>` : "None"}`,
-            ),
-          ],
-        });
-        return;
-      }
-    }
+    if (group === "rule" && sub.startsWith("add")) return addRule(interaction, sub);
+    await handlers[`${group}:${sub}`]?.(interaction, sub);
   },
 };
 

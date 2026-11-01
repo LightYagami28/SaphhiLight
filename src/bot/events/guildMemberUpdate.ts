@@ -22,9 +22,9 @@ const event: BotEvent<"guildMemberUpdate"> = {
     if (addedRoles.size || removedRoles.size) {
       await evaluateRoleConnectionsForMember(newMember).catch((err) => console.error("[roleConnections]", err));
 
-      for (const role of addedRoles.values()) {
-        await sendWelcomeMessage(newMember, "role", { role }).catch((err) => console.error("[welcome:role]", err));
-      }
+      await Promise.all(
+        [...addedRoles.values()].map((role) => sendWelcomeMessage(newMember, "role", { role }).catch((err) => console.error("[welcome:role]", err))),
+      );
       const changeDescription = [
         addedRoles.size ? `+${[...addedRoles.values()].map((r) => r.name).join(", ")}` : null,
         removedRoles.size ? `-${[...removedRoles.values()].map((r) => r.name).join(", ")}` : null,
