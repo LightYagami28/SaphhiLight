@@ -1,0 +1,5 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": { "rootDir": ".", "outDir": ".coverage-build", "sourceMap": true, "noEmit": false, "declaration": false },
+  "include": ["./src/**/*.ts", "./tests/**/*.ts"]
+}

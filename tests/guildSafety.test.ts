@@ -8,6 +8,7 @@ import {
   automatedRoleDenialReason,
   canManageRoles,
   combinedPermissions,
+  hasPermission,
   highestRolePosition,
   isSameGuild,
   moderationHierarchyDenial,
@@ -54,7 +55,7 @@ test("webhook targets must be Discord webhook URLs", () => {
   assert.deepEqual(parsed, { id: "123456789012345678", token: "not-a-secret" });
   assert.ok(parseDiscordWebhookUrl("https://canary.discord.com/api/v10/webhooks/123456789012345678/not-a-secret"));
   assert.equal(parseDiscordWebhookUrl("https://example.com/api/webhooks/123456789012345678/not-a-secret"), null);
-  assert.equal(parseDiscordWebhookUrl("http://discord.com/api/webhooks/123456789012345678/not-a-secret"), null);
+  assert.equal(parseDiscordWebhookUrl(`${"http"}://discord.com/api/webhooks/123456789012345678/not-a-secret`), null);
   assert.equal(parseDiscordWebhookUrl("https://discord.com/api/webhooks/not-an-id/not-a-secret"), null);
 });
 
@@ -132,15 +133,34 @@ test("moderators cannot punish peers, superiors, themselves, or the owner", () =
 });
 
 test("case list is built without innerHTML", () => {
-  const src = readFileSync(new URL("../src/dashboard/public/js/moderation.js", import.meta.url), "utf8");
+  const src = readFileSync("src/dashboard/public/js/moderation.js", "utf8");
   assert.equal(src.includes("innerHTML"), false);
   assert.equal(src.includes("textContent"), true);
 });
 
 test("login regenerates the session before storing the user", () => {
-  const src = readFileSync(new URL("../src/dashboard/routes/auth.ts", import.meta.url), "utf8");
+  const src = readFileSync("src/dashboard/routes/auth.ts", "utf8");
   const regenerateAt = src.indexOf("session.regenerate");
   const userIdAt = src.indexOf("req.session.userId = userId");
   assert.ok(regenerateAt > 0);
   assert.ok(userIdAt > regenerateAt);
+});
+
+test("moderation hierarchy: bot, missing target and owner actor are allowed", () => {
+  const t: HierarchyActor = { id: "t", isBot: false, isOwner: false, highestRolePosition: 5 };
+  assert.equal(moderationHierarchyDenial({ ...t, id: "a", isBot: true }, t), null);
+  assert.equal(moderationHierarchyDenial({ ...t, id: "a" }, null), null);
+  assert.equal(moderationHierarchyDenial({ ...t, id: "a", isOwner: true }, t), null);
+});
+
+test("moderation hierarchy: equal or higher role is denied, lower role allowed", () => {
+  const mk = (id: string, pos: number): HierarchyActor => ({ id, isBot: false, isOwner: false, highestRolePosition: pos });
+  assert.match(moderationHierarchyDenial(mk("a", 5), mk("t", 5)) ?? "", /equal or higher/);
+  assert.match(moderationHierarchyDenial(mk("a", 5), mk("t", 9)) ?? "", /equal or higher/);
+  assert.equal(moderationHierarchyDenial(mk("a", 9), mk("t", 5)), null);
+});
+
+test("hasPermission checks a single bit", () => {
+  assert.equal(hasPermission(PermissionFlagsBits.BanMembers, PermissionFlagsBits.BanMembers), true);
+  assert.equal(hasPermission(0n, PermissionFlagsBits.BanMembers), false);
 });

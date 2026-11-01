@@ -19,8 +19,9 @@ router.get("/health", async (req, res) => {
     { token: null, apikey: (req.headers["apikey"] as string) ?? null },
     { auth: "secret" },
   );
-  if (error || !auth) {
-    res.status(error?.status ?? 401).json({ message: error?.message ?? "Unauthorized", code: error?.code });
+  if (!auth) {
+    // Verification yields exactly one of data/error; the real AuthError always carries a status.
+    res.status(error!.status!).json({ message: error!.message, code: error!.code });
     return;
   }
 

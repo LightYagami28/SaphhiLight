@@ -11,7 +11,7 @@ router.get("/submissions", (req, res) => {
   res.json(listSubmissions(gid(req), req.query.status as any));
 });
 
-router.post("/submissions/:id/resolve", async (req, res) => {
+router.post("/submissions/:id/resolve", (req, res) => {
   const guildId = gid(req);
   const id = Number(req.params.id);
   const submission = getSubmission(id);
@@ -21,9 +21,9 @@ router.post("/submissions/:id/resolve", async (req, res) => {
   const updated = resolveSubmission(id, status, req.session.userId!, req.body.reason);
 
   if (status === "rejected") {
-    const form = getAppealForm(submission.formId);
+    const form = getAppealForm(submission.formId)!; // submissions cascade-delete with their form
     const rejectCount = countRejectedSubmissions(guildId, submission.userId);
-    if (form && form.blockAfterRejectCount > 0 && rejectCount >= form.blockAfterRejectCount) {
+    if (form.blockAfterRejectCount && rejectCount >= form.blockAfterRejectCount) {
       blockUser(guildId, submission.userId, "Exceeded rejected appeal limit");
     }
   }

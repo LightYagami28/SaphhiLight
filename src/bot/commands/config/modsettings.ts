@@ -1,9 +1,64 @@
 import { PermissionFlagsBits, SlashCommandBuilder } from "discord.js";
 import { SlashOnlyCommand } from "@bot/structures/command";
-import { getModSettings, updateModSettings, addImmuneRole, removeImmuneRole, listImmuneRoles } from "@database/repositories/moderation";
+import { updateModSettings, addImmuneRole, removeImmuneRole, listImmuneRoles } from "@database/repositories/moderation";
 import { parseDuration, formatDurationMs } from "@shared/time";
 import { IMMUNITY_SCOPES } from "@shared/constants";
 import { successEmbed, infoEmbed, errorEmbed } from "@bot/utils/embeds";
+
+type Interaction = Parameters<SlashOnlyCommand["execute"]>[0];
+
+function collectSettingsPatch(interaction: Interaction): Record<string, unknown> {
+  const o = interaction.options;
+  const patch: Record<string, unknown> = {};
+  const flags = { dmOnPunish: "dmonpunish", dmOnUnpunish: "dmonunpunish", mandatoryReason: "mandatoryreason" };
+  for (const [key, option] of Object.entries(flags)) {
+    const value = o.getBoolean(option);
+    if (value !== null) patch[key] = value;
+  }
+  const modLog = o.getChannel("modlogchannel");
+  const report = o.getChannel("reportchannel");
+  if (modLog) patch.modLogChannelId = modLog.id;
+  if (report) patch.reportChannelId = report.id;
+  return patch;
+}
+
+async function update(interaction: Interaction): Promise<void> {
+  const patch = collectSettingsPatch(interaction);
+  const durationInput = interaction.options.getString("defaultmuteduration");
+  if (durationInput) {
+    const ms = parseDuration(durationInput);
+    if (!ms) {
+      await interaction.reply({ embeds: [errorEmbed("Could not parse that duration.")], ephemeral: true });
+      return;
+    }
+    patch.defaultMuteDurationMs = ms;
+  }
+  const updated = updateModSettings(interaction.guildId, patch);
+  await interaction.reply({ embeds: [successEmbed(`Settings updated. Default mute duration: ${formatDurationMs(updated.defaultMuteDurationMs)}.`)] });
+}
+
+async function immuneAdd(interaction: Interaction): Promise<void> {
+  addImmuneRole(interaction.guildId, interaction.options.getRole("role", true).id, interaction.options.getString("scope", true) as any);
+  await interaction.reply({ embeds: [successEmbed("Immune role added.")] });
+}
+
+async function immuneRemove(interaction: Interaction): Promise<void> {
+  removeImmuneRole(interaction.guildId, interaction.options.getRole("role", true).id, interaction.options.getString("scope", true) as any);
+  await interaction.reply({ embeds: [successEmbed("Immune role removed.")] });
+}
+
+async function immuneList(interaction: Interaction): Promise<void> {
+  const roles = listImmuneRoles(interaction.guildId);
+  const text = roles.length ? roles.map((r) => `<@&${r.roleId}> - ${r.scope}`).join("\n") : "No immune roles configured.";
+  await interaction.reply({ embeds: [infoEmbed(text)] });
+}
+
+const handlers: Record<string, (interaction: Interaction) => Promise<void>> = {
+  "null:update": update,
+  "immune:add": immuneAdd,
+  "immune:remove": immuneRemove,
+  "immune:list": immuneList,
+};
 
 const command: SlashOnlyCommand = {
   kind: "slash",
@@ -52,49 +107,8 @@ const command: SlashOnlyCommand = {
         .addSubcommand((sub) => sub.setName("list").setDescription("List immune roles")),
     ),
   async execute(interaction) {
-    const guildId = interaction.guildId;
-    const group = interaction.options.getSubcommandGroup(false);
-    const sub = interaction.options.getSubcommand();
-
-    if (!group && sub === "update") {
-      const patch: any = {};
-      const dmOnPunish = interaction.options.getBoolean("dmonpunish");
-      const dmOnUnpunish = interaction.options.getBoolean("dmonunpunish");
-      const mandatoryReason = interaction.options.getBoolean("mandatoryreason");
-      const durationInput = interaction.options.getString("defaultmuteduration");
-      const modLog = interaction.options.getChannel("modlogchannel");
-      const report = interaction.options.getChannel("reportchannel");
-
-      if (dmOnPunish !== null) patch.dmOnPunish = dmOnPunish;
-      if (dmOnUnpunish !== null) patch.dmOnUnpunish = dmOnUnpunish;
-      if (mandatoryReason !== null) patch.mandatoryReason = mandatoryReason;
-      if (durationInput) {
-        const ms = parseDuration(durationInput);
-        if (!ms) return void interaction.reply({ embeds: [errorEmbed("Could not parse that duration.")], ephemeral: true });
-        patch.defaultMuteDurationMs = ms;
-      }
-      if (modLog) patch.modLogChannelId = modLog.id;
-      if (report) patch.reportChannelId = report.id;
-
-      const updated = updateModSettings(guildId, patch);
-      await interaction.reply({ embeds: [successEmbed(`Settings updated. Default mute duration: ${formatDurationMs(updated.defaultMuteDurationMs)}.`)] });
-      return;
-    }
-
-    if (group === "immune") {
-      if (sub === "add") {
-        addImmuneRole(guildId, interaction.options.getRole("role", true).id, interaction.options.getString("scope", true) as any);
-        await interaction.reply({ embeds: [successEmbed("Immune role added.")] });
-      } else if (sub === "remove") {
-        removeImmuneRole(guildId, interaction.options.getRole("role", true).id, interaction.options.getString("scope", true) as any);
-        await interaction.reply({ embeds: [successEmbed("Immune role removed.")] });
-      } else if (sub === "list") {
-        const roles = listImmuneRoles(guildId);
-        if (!roles.length) return void interaction.reply({ embeds: [infoEmbed("No immune roles configured.")] });
-        await interaction.reply({ embeds: [infoEmbed(roles.map((r) => `<@&${r.roleId}> - ${r.scope}`).join("\n"))] });
-      }
-      return;
-    }
+    const key = `${interaction.options.getSubcommandGroup(false)}:${interaction.options.getSubcommand()}`;
+    await handlers[key]?.(interaction);
   },
 };
 

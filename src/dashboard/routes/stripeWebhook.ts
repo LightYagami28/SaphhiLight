@@ -4,6 +4,10 @@ import { env } from "@shared/env";
 import { updateBrandingConfig } from "@database/repositories/branding";
 
 const router = Router();
+
+function brandingStatus(status: string): "active" | "past_due" | "canceled" {
+  return status === "active" || status === "past_due" ? status : "canceled";
+}
 const stripe = env.stripeSecretKey ? new Stripe(env.stripeSecretKey) : null;
 
 /**
@@ -46,7 +50,7 @@ router.post("/", async (req, res) => {
         const branding = findGuildByStripeCustomer(subscription.customer as string);
         if (branding) {
           updateBrandingConfig(branding.guildId, {
-            status: subscription.status === "active" ? "active" : subscription.status === "past_due" ? "past_due" : "canceled",
+            status: brandingStatus(subscription.status),
             currentPeriodEnd: new Date((subscription as any).current_period_end * 1000).toISOString(),
           });
         }

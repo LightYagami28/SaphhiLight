@@ -1,7 +1,5 @@
-import { BotClient } from "@bot/structures/botClient";
-
 /** Returns remaining seconds if the user is still on cooldown for `key`, otherwise records a fresh cooldown and returns 0. */
-export function checkCooldown(client: BotClient, key: string, userId: string, seconds: number): number {
+export function checkCooldown(client: import("@bot/structures/botClient").BotClient, key: string, userId: string, seconds: number): number {
   if (seconds <= 0) return 0;
   let bucket = client.cooldowns.get(key);
   if (!bucket) {

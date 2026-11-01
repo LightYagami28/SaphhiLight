@@ -5,6 +5,7 @@ import { listAllSubscriptions, updateSubscriptionState, SocialSubscription } fro
 import { applyVariables } from "@shared/variables";
 import { isSameGuild, parseDiscordWebhookUrl } from "@shared/guildSafety";
 import { env } from "@shared/env";
+import { inSequence } from "@shared/async";
 import { fetchLatestYoutubeVideos } from "./youtube";
 import { fetchTwitchStreamStatus, TwitchStreamInfo } from "./twitch";
 import { fetchLatestTikTokVideos } from "./tiktok";
@@ -45,73 +46,76 @@ async function deliver(
   return msg?.id ?? null;
 }
 
-async function pollYoutube(clients: readonly BotClient[]): Promise<void> {
-  for (const sub of listAllSubscriptions("youtube")) {
-    const videos = await fetchLatestYoutubeVideos(sub.externalId).catch(() => []);
-    if (!videos.length) continue;
-    const latest = videos[0];
-    if (sub.lastSeenId === latest.videoId) continue;
+async function pollYoutubeSub(clients: readonly BotClient[], sub: SocialSubscription): Promise<void> {
+  const videos = await fetchLatestYoutubeVideos(sub.externalId).catch(() => []);
+  if (!videos.length) return;
+  const latest = videos[0];
+  if (sub.lastSeenId === latest.videoId) return;
 
-    if (sub.lastSeenId) {
-      const template = sub.messageTemplate ?? "📺 ${channel} just uploaded: **${title}**\n${link}";
-      const content = applyVariables(template, {
-        pingRoles: sub.pingRoleId ? [sub.pingRoleId] : [],
-        extra: { channel: sub.displayName ?? latest.channelTitle, title: latest.title, link: latest.link },
-      });
-      await deliver(clients, sub, content);
-    }
-    updateSubscriptionState(sub.id, { lastSeenId: latest.videoId });
+  if (sub.lastSeenId) {
+    const template = sub.messageTemplate ?? "📺 ${channel} just uploaded: **${title}**\n${link}";
+    const content = applyVariables(template, {
+      pingRoles: sub.pingRoleId ? [sub.pingRoleId] : [],
+      extra: { channel: sub.displayName ?? latest.channelTitle, title: latest.title, link: latest.link },
+    });
+    await deliver(clients, sub, content);
   }
+  updateSubscriptionState(sub.id, { lastSeenId: latest.videoId });
 }
 
-async function pollTwitch(clients: readonly BotClient[]): Promise<void> {
-  for (const sub of listAllSubscriptions("twitch")) {
-    const status = await fetchTwitchStreamStatus(sub.externalId).catch((): TwitchStreamInfo => ({ isLive: false }));
-    if (status.isLive && !sub.isLive) {
-      const template = sub.messageTemplate ?? "🔴 **${channel}** is now live on Twitch: **${title}**\nhttps://twitch.tv/${channel}";
-      const content = applyVariables(template, {
-        pingRoles: sub.pingRoleId ? [sub.pingRoleId] : [],
-        extra: { channel: sub.displayName ?? sub.externalId, title: status.title ?? "" },
-      });
-      const embed = new EmbedBuilder()
-        .setColor(0x9146ff)
-        .setTitle(status.title ?? "Live on Twitch")
-        .setURL(`https://twitch.tv/${sub.externalId}`)
-        .setImage(status.thumbnailUrl ?? null)
-        .addFields({ name: "Game", value: status.gameName || "N/A", inline: true });
-      const messageId = await deliver(clients, sub, content, embed);
-      updateSubscriptionState(sub.id, { isLive: true, liveMessageId: messageId ?? undefined });
-    } else if (!status.isLive && sub.isLive) {
-      if (sub.deleteWhenOffline && sub.liveMessageId) {
-        const client = findClient(clients, sub.guildId);
-        const channel = client ? await client.channels.fetch(sub.channelId).catch(() => null) : null;
-        if (channel?.isTextBased() && isSameGuild("guildId" in channel ? channel.guildId : null, sub.guildId)) {
-          await channel.messages.delete(sub.liveMessageId).catch(() => null);
-        }
-      }
-      updateSubscriptionState(sub.id, { isLive: false, liveMessageId: null });
-    }
-  }
+async function announceTwitchLive(clients: readonly BotClient[], sub: SocialSubscription, status: TwitchStreamInfo): Promise<void> {
+  const template = sub.messageTemplate ?? "🔴 **${channel}** is now live on Twitch: **${title}**\nhttps://twitch.tv/${channel}";
+  const content = applyVariables(template, {
+    pingRoles: sub.pingRoleId ? [sub.pingRoleId] : [],
+    extra: { channel: sub.displayName ?? sub.externalId, title: status.title ?? "" },
+  });
+  const embed = new EmbedBuilder()
+    .setColor(0x9146ff)
+    .setTitle(status.title ?? "Live on Twitch")
+    .setURL(`https://twitch.tv/${sub.externalId}`)
+    .setImage(status.thumbnailUrl ?? null)
+    .addFields({ name: "Game", value: status.gameName || "N/A", inline: true });
+  const messageId = await deliver(clients, sub, content, embed);
+  updateSubscriptionState(sub.id, { isLive: true, liveMessageId: messageId ?? undefined });
 }
 
-async function pollTikTok(clients: readonly BotClient[]): Promise<void> {
-  for (const sub of listAllSubscriptions("tiktok")) {
-    const videos = await fetchLatestTikTokVideos(sub.externalId);
-    if (!videos.length) continue;
-    const latest = videos[0];
-    if (sub.lastSeenId === latest.videoId) continue;
-
-    if (sub.lastSeenId) {
-      const template = sub.messageTemplate ?? "🎵 **${channel}** posted a new TikTok!\n${link}";
-      const content = applyVariables(template, {
-        pingRoles: sub.pingRoleId ? [sub.pingRoleId] : [],
-        extra: { channel: sub.displayName ?? sub.externalId, link: latest.link },
-      });
-      await deliver(clients, sub, content);
+async function clearTwitchLive(clients: readonly BotClient[], sub: SocialSubscription): Promise<void> {
+  if (sub.deleteWhenOffline && sub.liveMessageId) {
+    const client = findClient(clients, sub.guildId);
+    const channel = client ? await client.channels.fetch(sub.channelId).catch(() => null) : null;
+    if (channel?.isTextBased() && isSameGuild("guildId" in channel ? channel.guildId : null, sub.guildId)) {
+      await channel.messages.delete(sub.liveMessageId).catch(() => null);
     }
-    updateSubscriptionState(sub.id, { lastSeenId: latest.videoId });
   }
+  updateSubscriptionState(sub.id, { isLive: false, liveMessageId: null });
 }
+
+async function pollTwitchSub(clients: readonly BotClient[], sub: SocialSubscription): Promise<void> {
+  const status = await fetchTwitchStreamStatus(sub.externalId).catch((): TwitchStreamInfo => ({ isLive: false }));
+  if (status.isLive && !sub.isLive) await announceTwitchLive(clients, sub, status);
+  else if (!status.isLive && sub.isLive) await clearTwitchLive(clients, sub);
+}
+
+async function pollTikTokSub(clients: readonly BotClient[], sub: SocialSubscription): Promise<void> {
+  const videos = await fetchLatestTikTokVideos(sub.externalId);
+  if (!videos.length) return;
+  const latest = videos[0];
+  if (sub.lastSeenId === latest.videoId) return;
+
+  if (sub.lastSeenId) {
+    const template = sub.messageTemplate ?? "🎵 **${channel}** posted a new TikTok!\n${link}";
+    const content = applyVariables(template, {
+      pingRoles: sub.pingRoleId ? [sub.pingRoleId] : [],
+      extra: { channel: sub.displayName ?? sub.externalId, link: latest.link },
+    });
+    await deliver(clients, sub, content);
+  }
+  updateSubscriptionState(sub.id, { lastSeenId: latest.videoId });
+}
+
+const pollYoutube = (clients: readonly BotClient[]) => inSequence(listAllSubscriptions("youtube"), (sub) => pollYoutubeSub(clients, sub));
+const pollTwitch = (clients: readonly BotClient[]) => inSequence(listAllSubscriptions("twitch"), (sub) => pollTwitchSub(clients, sub));
+const pollTikTok = (clients: readonly BotClient[]) => inSequence(listAllSubscriptions("tiktok"), (sub) => pollTikTokSub(clients, sub));
 
 export function startSocialScheduler(getClients: () => readonly BotClient[]): void {
   setInterval(() => pollYoutube(getClients()).catch((e) => console.error("[social:youtube]", e)), env.youtubePollIntervalSeconds * 1000);

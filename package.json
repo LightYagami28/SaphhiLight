@@ -4,6 +4,7 @@
   "description": "SaphhiLight - a free, self-hosted, highly customizable multi-purpose Discord bot with a full web dashboard: moderation, automod, custom commands, message templates, join roles, reaction roles, welcome messages, role connections, logging, social notifications, custom branding and appeals.",
   "main": "dist/bot/index.js",
   "private": true,
+  "license": "UNLICENSED",
   "type": "commonjs",
   "scripts": {
     "build": "tsc -p tsconfig.json && node scripts/resolve-path-aliases.mjs && node scripts/copy-assets.js",
@@ -13,41 +14,41 @@
     "start:dashboard": "node dist/dashboard/index.js",
     "deploy-commands": "tsx src/bot/deploy-commands.ts",
     "lint": "tsc --noEmit -p tsconfig.json",
-    "test": "node --import tsx --test tests/*.test.ts"
+    "test": "node scripts/coverage.mjs --no-coverage",
+    "test:coverage": "node scripts/coverage.mjs"
   },
   "engines": {
-    "node": ">=20.0.0"
+    "node": ">=26"
   },
   "dependencies": {
-    "@supabase/server": "^1.9.1",
-    "@supabase/supabase-js": "^2.117.3",
-    "better-sqlite3": "^12.11.1",
+    "@supabase/server": "^1.9.2",
+    "@supabase/supabase-js": "^2.118.0",
+    "better-sqlite3": "^13.0.3",
     "csrf-csrf": "^4.0.3",
-    "discord.js": "^14.26.4",
-    "dotenv": "^16.4.5",
-    "ejs": "^3.1.10",
-    "express": "^5.2.1",
-    "express-rate-limit": "^8.7.1",
+    "discord.js": "^14.28.0",
+    "dotenv": "^18.0.9",
+    "ejs": "^7.0.2",
+    "express": "^5.3.0",
+    "express-rate-limit": "^8.7.2",
     "express-session": "^1.19.0",
-    "fast-xml-parser": "^5.9.3",
     "helmet": "^8.3.0",
     "node-cron": "^4.6.0",
-    "stripe": "^22.6.2",
-    "undici": "^6.27.0"
+    "stripe": "^23.1.0",
+    "undici": "^8.12.3"
   },
   "overrides": {
-    "undici": "^6.27.0",
+    "undici": "$undici",
     "tar": "^7.5.19",
     "body-parser": "^2.4.0",
     "ip-address": "^10.7.4"
   },
   "devDependencies": {
     "@types/better-sqlite3": "^9.6.0",
-    "@types/express": "^5.0.0",
-    "@types/express-session": "^1.18.0",
-    "@types/node": "^26.6.4",
+    "@types/express": "^5.0.6",
+    "@types/express-session": "^1.19.0",
+    "@types/node": "^26.6.6",
     "@types/node-cron": "^3.0.11",
     "tsx": "^4.23.15",
-    "typescript": "^5.6.3"
+    "typescript": "^7.0.2"
   }
 }

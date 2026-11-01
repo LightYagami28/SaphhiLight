@@ -1,8 +1,9 @@
-import { GuildMember, Role, TextChannel } from "discord.js";
+import { inSequence } from "@shared/async";
 import { listWelcomeMessages, pickWeighted, WelcomeMessage } from "@database/repositories/welcome";
 import { hasBoostedBefore, recordFirstBoost } from "@database/repositories/boostHistory";
 import { WelcomeMessageType } from "@shared/constants";
 import { applyVariables } from "@shared/variables";
+import { GuildMember, Role, TextChannel } from "discord.js";
 
 function groupMessages(messages: WelcomeMessage[]): WelcomeMessage[] {
   const grouped = new Map<string, WelcomeMessage[]>();
@@ -62,27 +63,23 @@ async function deliver(member: GuildMember, message: WelcomeMessage, role?: Role
   else await send();
 }
 
-export async function sendWelcomeMessage(member: GuildMember, type: WelcomeMessageType, extra?: { role?: Role }): Promise<void> {
-  const all = listWelcomeMessages(member.guild.id, type);
-  const candidates = groupMessages(all);
-
-  for (const message of candidates) {
-    const settings = message.settings;
-    if (settings.ignoreBots && member.user.bot) continue;
-    if (settings.ignoreUsers?.includes(member.id)) continue;
-
-    if (type === "join" && settings.waitForRulesScreening && member.pending) continue;
-
-    if (type === "boost" && settings.onlyFirstTimeBoost) {
-      if (hasBoostedBefore(member.guild.id, member.id)) continue;
-      recordFirstBoost(member.guild.id, member.id);
-    }
-
-    if (type === "leave" && settings.requireMembershipDurationMs) {
-      const joinedAt = member.joinedTimestamp ?? 0;
-      if (Date.now() - joinedAt < settings.requireMembershipDurationMs) continue;
-    }
-
-    await deliver(member, message, extra?.role);
+function isSkipped(member: GuildMember, type: WelcomeMessageType, settings: WelcomeMessage["settings"]): boolean {
+  if (settings.ignoreBots && member.user.bot) return true;
+  if (settings.ignoreUsers?.includes(member.id)) return true;
+  if (type === "join" && settings.waitForRulesScreening && member.pending) return true;
+  if (type === "boost" && settings.onlyFirstTimeBoost) {
+    if (hasBoostedBefore(member.guild.id, member.id)) return true;
+    recordFirstBoost(member.guild.id, member.id);
   }
+  if (type === "leave" && settings.requireMembershipDurationMs) {
+    return Date.now() - (member.joinedTimestamp ?? 0) < settings.requireMembershipDurationMs;
+  }
+  return false;
+}
+
+export async function sendWelcomeMessage(member: GuildMember, type: WelcomeMessageType, extra?: { role?: Role }): Promise<void> {
+  const candidates = groupMessages(listWelcomeMessages(member.guild.id, type));
+  await inSequence(candidates, async (message) => {
+    if (!isSkipped(member, type, message.settings)) await deliver(member, message, extra?.role);
+  });
 }

@@ -3,6 +3,7 @@ import { createAndStartClient } from "./client";
 import { BotClient } from "./structures/botClient";
 import { listActiveBrandedGuilds } from "@database/repositories/branding";
 import { decryptSecret } from "@shared/crypto";
+import { inSequence } from "@shared/async";
 
 const activeClients: BotClient[] = [];
 
@@ -30,7 +31,7 @@ export async function startAllBotInstances(): Promise<void> {
   activeClients.push(main);
   console.log(`[bot] main instance logged in as ${main.user?.tag} (${brandedGuildIds.size} guild(s) delegated to branded instances)`);
 
-  for (const branding of dbBranded) {
+  await inSequence(dbBranded, async (branding) => {
     try {
       const token = decryptSecret(branding.assignedTokenRef!);
       const client = await createAndStartClient({ token, isBranded: true, brandedGuildIds: [branding.guildId] });
@@ -39,9 +40,9 @@ export async function startAllBotInstances(): Promise<void> {
     } catch (err) {
       console.error(`[bot] failed to start branded instance for guild ${branding.guildId}`, err);
     }
-  }
+  });
 
-  for (const staticInstance of staticBranded) {
+  await inSequence(staticBranded, async (staticInstance) => {
     try {
       const client = await createAndStartClient({
         token: staticInstance.token,
@@ -53,7 +54,7 @@ export async function startAllBotInstances(): Promise<void> {
     } catch (err) {
       console.error("[bot] failed to start static branded instance", err);
     }
-  }
+  });
 }
 
 export function getActiveClients(): readonly BotClient[] {

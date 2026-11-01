@@ -4,15 +4,15 @@ A free, self-hosted, highly customizable multi-purpose Discord bot with a full w
 moderation with a case system, auto-moderation (keyword/spam/AI), custom commands & message
 templates, join roles, reaction roles, welcome messages, role connections, logging, social
 notifications (YouTube/Twitch/TikTok), Custom Branding (dedicated bot instances), and an in-house
-punishment appeals system. Built in TypeScript on discord.js v14.
+punishment appeals system. Built in TypeScript on discord.js v14. Proprietary software, all rights reserved (see [LICENSE](LICENSE)).
 
 Inspired by the feature set documented at [docs.sapph.xyz](https://docs.sapph.xyz) — this is an
 independent, from-scratch implementation, not affiliated with that project.
 
 ## Stack
 
-- **Bot:** Node.js + TypeScript + [discord.js](https://discord.js.org) v14
-- **Dashboard:** Express 5 + EJS + vanilla JS (no frontend build step)
+- **Bot:** Node.js >= 26 + TypeScript 7 + [discord.js](https://discord.js.org) v14
+- **Dashboard:** Express 5 + EJS 7 + vanilla JS (no frontend build step)
 - **Database:** SQLite via `better-sqlite3` (single file, zero external DB to run)
 - **Billing:** Stripe Checkout + webhooks (Custom Branding subscriptions)
 - **Backups:** Supabase Storage (daily, encrypted)
@@ -121,3 +121,28 @@ Set `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, and the six `STRIPE_PRICE_TIER
 (create matching Products/Prices in your Stripe dashboard). Point a Stripe webhook at
 `https://your-domain/webhooks/stripe` listening for `checkout.session.completed` and
 `customer.subscription.*`.
+
+## Requirements
+
+Node.js >= 26 and npm. No other services are required; Stripe, Supabase, Twitch and OpenAI are optional.
+
+## Testing and quality checks
+
+```bash
+npm run lint    # tsc --noEmit
+npm run build   # compile to dist/
+npm test        # node:test suites in tests/
+npm audit
+```
+
+CI (`.github/workflows/ci.yml`) runs the same steps on every pull request.
+
+## Documentation
+
+- [SPEC.md](SPEC.md): specification (scope, architecture, data model, stack, limits, roadmap)
+- [docs/sviluppo.md](docs/sviluppo.md): development workflow and deploy notes
+- [CONTRIBUTING.md](CONTRIBUTING.md), [SECURITY.md](SECURITY.md), [CHANGELOG.md](CHANGELOG.md)
+
+## License
+
+Proprietary, all rights reserved to Light. See [LICENSE](LICENSE).

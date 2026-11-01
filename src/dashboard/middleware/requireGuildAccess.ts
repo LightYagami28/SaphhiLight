@@ -1,5 +1,5 @@
-import { NextFunction, Request, Response } from "express";
 import { userCanManageGuild } from "@dashboard/auth";
+import type { NextFunction, Request, Response } from "express";
 
 const SNOWFLAKE_RE = /^\d{15,25}$/;
 

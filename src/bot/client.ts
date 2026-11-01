@@ -1,4 +1,5 @@
 import { REST, Routes } from "discord.js";
+import { inSequence } from "@shared/async";
 import { BotClient } from "./structures/botClient";
 import { loadCommands } from "./handlers/commandHandler";
 import { loadEvents } from "./handlers/eventHandler";
@@ -31,9 +32,7 @@ export async function registerSlashCommands(token: string, clientId: string, gui
   const body = [...tempClient.commands.values()].map(toSlashJSON);
 
   if (guildIds.length) {
-    for (const guildId of guildIds) {
-      await rest.put(Routes.applicationGuildCommands(clientId, guildId), { body });
-    }
+    await inSequence(guildIds, (guildId) => rest.put(Routes.applicationGuildCommands(clientId, guildId), { body }));
   } else {
     await rest.put(Routes.applicationCommands(clientId), { body });
   }

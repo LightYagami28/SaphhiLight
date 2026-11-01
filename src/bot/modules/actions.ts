@@ -1,7 +1,7 @@
-import { GuildMember, GuildTextBasedChannel, TextChannel } from "discord.js";
-import { CustomCommandAction } from "@database/repositories/commands";
 import { applyVariables } from "@shared/variables";
+import { CustomCommandAction } from "@database/repositories/commands";
 import { automatedRoleDenial } from "@bot/utils/roleAssignment";
+import { GuildMember, GuildTextBasedChannel, TextChannel } from "discord.js";
 
 export interface ActionExecutionContext {
   member: GuildMember;
@@ -85,7 +85,6 @@ export async function executeAction(action: CustomCommandAction, ctx: ActionExec
 }
 
 export async function executeActions(actions: CustomCommandAction[], ctx: ActionExecutionContext): Promise<void> {
-  for (const action of actions) {
-    await executeAction(action, ctx);
-  }
+  // Actions must run in order, each after the previous one has finished.
+  await actions.reduce((previous, action) => previous.then(() => executeAction(action, ctx)), Promise.resolve());
 }

@@ -1,6 +1,6 @@
-import { BotEvent } from "@bot/handlers/eventHandler";
 import { getReactionRoleMessage } from "@database/repositories/reactionRoles";
 import { addRoleIfAssignable, removeRoleIfAssignable } from "@bot/utils/roleAssignment";
+import { BotEvent } from "@bot/handlers/eventHandler";
 
 function emojiKey(emoji: { id: string | null; name: string | null }): string {
   return emoji.id ?? emoji.name ?? "";

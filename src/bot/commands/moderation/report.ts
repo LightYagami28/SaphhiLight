@@ -1,7 +1,6 @@
 import { SlashCommandBuilder } from "discord.js";
 import { SlashOnlyCommand } from "@bot/structures/command";
-import { createReport, listReports, updateReportStatus } from "@database/repositories/moderation";
-import { getModSettings } from "@database/repositories/moderation";
+import { createReport, listReports, getModSettings } from "@database/repositories/moderation";
 import { successEmbed, errorEmbed, infoEmbed } from "@bot/utils/embeds";
 import { isServerManager } from "@bot/utils/permissions";
 
@@ -47,7 +46,6 @@ const command: SlashOnlyCommand = {
       if (!reports.length) return void interaction.reply({ embeds: [infoEmbed("No pending reports.")], ephemeral: true });
       const lines = reports.map((r) => `**#${r.id}** <@${r.reporter_id}> reported <@${r.target_id}>: ${r.reason}`);
       await interaction.reply({ embeds: [infoEmbed(lines.join("\n"))], ephemeral: true });
-      return;
     }
   },
 };

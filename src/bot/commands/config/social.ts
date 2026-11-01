@@ -74,7 +74,6 @@ const command: SlashOnlyCommand = {
     if (sub === "remove") {
       const ok = removeSubscription(guildId, interaction.options.getInteger("id", true));
       await interaction.reply({ embeds: [ok ? successEmbed("Removed.") : errorEmbed("Not found.")] });
-      return;
     }
   },
 };

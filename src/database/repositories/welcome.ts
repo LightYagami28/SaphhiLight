@@ -1,4 +1,5 @@
 import { db, parseJsonColumn } from "@database/db";
+import { randomInt } from "node:crypto";
 import { WelcomeMessageType } from "@shared/constants";
 
 export interface WelcomeMessageSettings {
@@ -109,10 +110,7 @@ export function deleteWelcomeMessage(guildId: string, id: number): boolean {
 export function pickWeighted(messages: WelcomeMessage[]): WelcomeMessage | null {
   if (messages.length === 0) return null;
   const totalWeight = messages.reduce((sum, m) => sum + Math.max(1, m.weight), 0);
-  let roll = Math.random() * totalWeight;
-  for (const message of messages) {
-    roll -= Math.max(1, message.weight);
-    if (roll <= 0) return message;
-  }
-  return messages[messages.length - 1];
+  let roll = randomInt(Math.ceil(totalWeight));
+  // roll < ceil(totalWeight), so some message always brings it to <= 0 and find() always matches.
+  return messages.find((m) => (roll -= Math.max(1, m.weight)) <= 0)!;
 }

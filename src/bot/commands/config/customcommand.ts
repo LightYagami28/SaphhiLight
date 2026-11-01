@@ -6,6 +6,68 @@ import { automatedRoleDenial } from "@bot/utils/roleAssignment";
 
 const ACTION_TYPES: CustomCommandActionType[] = ["send_channel", "send_specific_channel", "dm_user", "toggle_role", "add_role", "remove_role", "set_role"];
 
+type Interaction = Parameters<SlashOnlyCommand["execute"]>[0];
+
+const ROLE_ACTIONS = new Set<string>(["toggle_role", "add_role", "remove_role", "set_role"]);
+
+async function create(interaction: Interaction): Promise<void> {
+  const o = interaction.options;
+  const name = o.getString("name", true).toLowerCase().replace(/\s+/g, "");
+  const created = upsertCustomCommand(interaction.guildId, name, {
+    prefixEnabled: o.getBoolean("prefixenabled") ?? true,
+    slashEnabled: o.getBoolean("slashenabled") ?? false,
+    cooldownSeconds: o.getInteger("cooldown") ?? 0,
+    autoDeleteSeconds: o.getInteger("autodelete"),
+    actions: [],
+  });
+  await interaction.reply({ embeds: [successEmbed(`Custom command \`${created.name}\` created/reset. Use \`/customcommand addaction\` to give it behavior.`)] });
+}
+
+function addActionDenial(interaction: Interaction, type: string, roleId: string | undefined): Promise<string | null> {
+  const channel = interaction.options.getChannel("channel");
+  if (channel && (channel.guildId !== interaction.guildId || !channel.isTextBased())) return Promise.resolve("Pick a text channel in this server.");
+  if (roleId && ROLE_ACTIONS.has(type)) return automatedRoleDenial(interaction.guild, roleId, interaction.member);
+  return Promise.resolve(null);
+}
+
+async function addAction(interaction: Interaction): Promise<void> {
+  const o = interaction.options;
+  const guildId = interaction.guildId;
+  const name = o.getString("name", true).toLowerCase();
+  const existing = getCustomCommand(guildId, name);
+  if (!existing) {
+    await interaction.reply({ embeds: [errorEmbed("No such custom command. Create it first.")], ephemeral: true });
+    return;
+  }
+  const type = o.getString("type", true) as CustomCommandActionType;
+  const roleId = o.getRole("role")?.id;
+  const denial = await addActionDenial(interaction, type, roleId);
+  if (denial) {
+    await interaction.reply({ embeds: [errorEmbed(denial)], ephemeral: true });
+    return;
+  }
+  const action = { type, content: o.getString("content") ?? undefined, channelId: o.getChannel("channel")?.id, roleId };
+  const updated = upsertCustomCommand(guildId, name, { actions: [...existing.actions, action] });
+  await interaction.reply({ embeds: [successEmbed(`Action added to \`${updated.name}\` (${updated.actions.length} total).`)] });
+}
+
+function describeCommand(c: ReturnType<typeof listCustomCommands>[number]): string {
+  return `\`${c.name}\` - ${c.actions.length} action(s), prefix: ${c.prefixEnabled}, slash: ${c.slashEnabled}`;
+}
+
+async function list(interaction: Interaction): Promise<void> {
+  const commands = listCustomCommands(interaction.guildId);
+  const text = commands.length ? commands.map(describeCommand).join("\n") : "No custom commands configured.";
+  await interaction.reply({ embeds: [infoEmbed(text)] });
+}
+
+async function remove(interaction: Interaction): Promise<void> {
+  const ok = deleteCustomCommand(interaction.guildId, interaction.options.getString("name", true));
+  await interaction.reply({ embeds: [ok ? successEmbed("Deleted.") : errorEmbed("Not found.")] });
+}
+
+const handlers: Record<string, (interaction: Interaction) => Promise<void>> = { create, addaction: addAction, list, delete: remove };
+
 const command: SlashOnlyCommand = {
   kind: "slash",
   category: "config",
@@ -40,57 +102,7 @@ const command: SlashOnlyCommand = {
     .addSubcommand((sub) => sub.setName("list").setDescription("List custom commands"))
     .addSubcommand((sub) => sub.setName("delete").setDescription("Delete a custom command").addStringOption((o) => o.setName("name").setDescription("Command name").setRequired(true))),
   async execute(interaction) {
-    const guildId = interaction.guildId;
-    const sub = interaction.options.getSubcommand();
-
-    if (sub === "create") {
-      const name = interaction.options.getString("name", true).toLowerCase().replace(/\s+/g, "");
-      const created = upsertCustomCommand(guildId, name, {
-        prefixEnabled: interaction.options.getBoolean("prefixenabled") ?? true,
-        slashEnabled: interaction.options.getBoolean("slashenabled") ?? false,
-        cooldownSeconds: interaction.options.getInteger("cooldown") ?? 0,
-        autoDeleteSeconds: interaction.options.getInteger("autodelete"),
-        actions: [],
-      });
-      await interaction.reply({ embeds: [successEmbed(`Custom command \`${created.name}\` created/reset. Use \`/customcommand addaction\` to give it behavior.`)] });
-      return;
-    }
-
-    if (sub === "addaction") {
-      const name = interaction.options.getString("name", true).toLowerCase();
-      const existing = getCustomCommand(guildId, name);
-      if (!existing) return void interaction.reply({ embeds: [errorEmbed("No such custom command. Create it first.")], ephemeral: true });
-
-      const type = interaction.options.getString("type", true) as CustomCommandActionType;
-      const content = interaction.options.getString("content") ?? undefined;
-      const channel = interaction.options.getChannel("channel");
-      const roleId = interaction.options.getRole("role")?.id;
-      if (channel && (channel.guildId !== guildId || !channel.isTextBased())) {
-        return void interaction.reply({ embeds: [errorEmbed("Pick a text channel in this server.")], ephemeral: true });
-      }
-      const channelId = channel?.id;
-      if (roleId && (type === "toggle_role" || type === "add_role" || type === "remove_role" || type === "set_role")) {
-        const denial = await automatedRoleDenial(interaction.guild, roleId, interaction.member);
-        if (denial) return void interaction.reply({ embeds: [errorEmbed(denial)], ephemeral: true });
-      }
-
-      const updated = upsertCustomCommand(guildId, name, { actions: [...existing.actions, { type, content, channelId, roleId }] });
-      await interaction.reply({ embeds: [successEmbed(`Action added to \`${updated.name}\` (${updated.actions.length} total).`)] });
-      return;
-    }
-
-    if (sub === "list") {
-      const commands = listCustomCommands(guildId);
-      if (!commands.length) return void interaction.reply({ embeds: [infoEmbed("No custom commands configured.")] });
-      await interaction.reply({ embeds: [infoEmbed(commands.map((c) => `\`${c.name}\` - ${c.actions.length} action(s), prefix: ${c.prefixEnabled}, slash: ${c.slashEnabled}`).join("\n"))] });
-      return;
-    }
-
-    if (sub === "delete") {
-      const ok = deleteCustomCommand(guildId, interaction.options.getString("name", true));
-      await interaction.reply({ embeds: [ok ? successEmbed("Deleted.") : errorEmbed("Not found.")] });
-      return;
-    }
+    await handlers[interaction.options.getSubcommand()]?.(interaction);
   },
 };
 

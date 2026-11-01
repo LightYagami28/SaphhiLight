@@ -2,7 +2,7 @@ import { readdir, readFile, writeFile } from 'node:fs/promises';
 import { join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const root = fileURLToPath(new URL('../dist/', import.meta.url));
+const root = process.argv[2] ? fileURLToPath(new URL(`../${process.argv[2]}/src/`, import.meta.url)) : fileURLToPath(new URL('../dist/', import.meta.url));
 const aliases = new Map([
   ['@shared/', 'shared/'],
   ['@database/', 'database/'],
@@ -12,11 +12,11 @@ const aliases = new Map([
 
 async function walk(directory) {
   const entries = await readdir(directory, { withFileTypes: true });
-  for (const entry of entries) {
+  await Promise.all(entries.map(async (entry) => {
     const path = join(directory, entry.name);
     if (entry.isDirectory()) await walk(path);
     else if (entry.isFile() && path.endsWith('.js')) await rewrite(path);
-  }
+  }));
 }
 
 async function rewrite(path) {

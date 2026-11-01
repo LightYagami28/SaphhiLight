@@ -1,7 +1,6 @@
 import { EmbedBuilder } from "discord.js";
 import { SimpleCommand } from "@bot/structures/command";
-import { COLORS } from "@bot/utils/embeds";
-import { errorEmbed } from "@bot/utils/embeds";
+import { COLORS, errorEmbed } from "@bot/utils/embeds";
 
 const command: SimpleCommand = {
   kind: "simple",
