@@ -15,7 +15,7 @@ router.post("/:moduleKey", async (req, res) => {
   if (!def) return void res.status(404).json({ error: "Unknown module" });
   try {
     const body = req.body && typeof req.body === "object" ? (req.body as Record<string, unknown>) : {};
-    const verdict = await validateModuleCreate(def.key, gid(req), req.session.userId ?? "", body);
+    const verdict = await validateModuleCreate(def.key, gid(req), req.session.userId!, body);
     if (!verdict.ok) {
       res.status(verdict.status).json({ error: verdict.error });
       return;

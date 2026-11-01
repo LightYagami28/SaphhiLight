@@ -1,7 +1,7 @@
-import { GuildMember, GuildTextBasedChannel, TextChannel } from "discord.js";
-import { CustomCommandAction } from "@database/repositories/commands";
 import { applyVariables } from "@shared/variables";
+import { CustomCommandAction } from "@database/repositories/commands";
 import { automatedRoleDenial } from "@bot/utils/roleAssignment";
+import { GuildMember, GuildTextBasedChannel, TextChannel } from "discord.js";
 
 export interface ActionExecutionContext {
   member: GuildMember;

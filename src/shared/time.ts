@@ -41,7 +41,7 @@ export function parseDuration(input: string): number | null {
   for (const match of trimmed.matchAll(DURATION_RE)) {
     const amount = Number(match[1]);
     const unit = UNIT_MS[match[2]];
-    if (!unit || Number.isNaN(amount)) continue;
+    if (!unit) continue;
     total += amount * unit;
     matched = true;
   }
@@ -94,5 +94,5 @@ export function formatDate(date: Date, format: string, locale = "en"): string {
     ss: PAD(date.getSeconds()),
     A: hours24 >= 12 ? "PM" : "AM",
   };
-  return format.replace(/dddd|YYYY|MM|DD|HH|hh|mm|ss|A/g, (token) => tokens[token] ?? token);
+  return format.replace(/dddd|YYYY|MM|DD|HH|hh|mm|ss|A/g, (token) => tokens[token]);
 }

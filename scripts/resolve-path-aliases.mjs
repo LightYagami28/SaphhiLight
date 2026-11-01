@@ -2,7 +2,7 @@ import { readdir, readFile, writeFile } from 'node:fs/promises';
 import { join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const root = fileURLToPath(new URL('../dist/', import.meta.url));
+const root = process.argv[2] ? fileURLToPath(new URL(`../${process.argv[2]}/src/`, import.meta.url)) : fileURLToPath(new URL('../dist/', import.meta.url));
 const aliases = new Map([
   ['@shared/', 'shared/'],
   ['@database/', 'database/'],

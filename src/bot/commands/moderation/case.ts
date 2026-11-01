@@ -1,10 +1,10 @@
 import { EmbedBuilder, PermissionFlagsBits, SlashCommandBuilder } from "discord.js";
 import { SlashOnlyCommand } from "@bot/structures/command";
-import * as ModRepo from "@database/repositories/moderation";
+import { getCaseByNumber, listCases, updateCase, deleteCase, addCaseNote } from "@database/repositories/moderation";
 import { successEmbed, errorEmbed, infoEmbed, COLORS } from "@bot/utils/embeds";
 import { unwarnCase } from "@bot/modules/moderation/caseManager";
 
-function caseEmbed(c: NonNullable<ReturnType<typeof ModRepo.getCaseByNumber>>): EmbedBuilder {
+function caseEmbed(c: NonNullable<ReturnType<typeof getCaseByNumber>>): EmbedBuilder {
   return new EmbedBuilder()
     .setColor(COLORS.info)
     .setTitle(`Case #${c.caseNumber} - ${c.type.toUpperCase()}`)
@@ -25,7 +25,7 @@ async function replyError(interaction: Interaction, message: string): Promise<vo
 
 async function info(interaction: Interaction): Promise<void> {
   const number = interaction.options.getInteger("number", true);
-  const c = ModRepo.getCaseByNumber(interaction.guildId, number);
+  const c = getCaseByNumber(interaction.guildId, number);
   if (!c) return replyError(interaction, `No case #${number} found.`);
   await interaction.reply({ embeds: [caseEmbed(c)] });
 }
@@ -33,7 +33,7 @@ async function info(interaction: Interaction): Promise<void> {
 async function list(interaction: Interaction): Promise<void> {
   const user = interaction.options.getUser("user");
   const type = interaction.options.getString("type") as any;
-  const cases = ModRepo.listCases(interaction.guildId, { userId: user?.id, type }, 15);
+  const cases = listCases(interaction.guildId, { userId: user?.id, type }, 15);
   const lines = cases.map((c) => `**#${c.caseNumber}** \`${c.type}\` <@${c.userId}> - ${c.reason ?? "No reason"}`);
   await interaction.reply({ embeds: [infoEmbed(lines.length ? lines.join("\n") : "No cases found.")] });
 }
@@ -41,26 +41,26 @@ async function list(interaction: Interaction): Promise<void> {
 async function update(interaction: Interaction): Promise<void> {
   const number = interaction.options.getInteger("number", true);
   const reason = interaction.options.getString("reason", true);
-  if (!ModRepo.updateCase(interaction.guildId, number, { reason })) return replyError(interaction, "Case not found.");
+  if (!updateCase(interaction.guildId, number, { reason })) return replyError(interaction, "Case not found.");
   await interaction.reply({ embeds: [successEmbed(`Case #${number} updated.`)] });
 }
 
 async function close(interaction: Interaction): Promise<void> {
   const number = interaction.options.getInteger("number", true);
-  if (!ModRepo.updateCase(interaction.guildId, number, { closed: true, active: false })) return replyError(interaction, "Case not found.");
+  if (!updateCase(interaction.guildId, number, { closed: true, active: false })) return replyError(interaction, "Case not found.");
   await interaction.reply({ embeds: [successEmbed(`Case #${number} closed.`)] });
 }
 
 async function remove(interaction: Interaction): Promise<void> {
   const number = interaction.options.getInteger("number", true);
-  if (!ModRepo.deleteCase(interaction.guildId, number)) return replyError(interaction, "Case not found.");
+  if (!deleteCase(interaction.guildId, number)) return replyError(interaction, "Case not found.");
   await interaction.reply({ embeds: [successEmbed(`Case #${number} deleted.`)] });
 }
 
 async function note(interaction: Interaction): Promise<void> {
   const number = interaction.options.getInteger("number", true);
   const text = interaction.options.getString("note", true);
-  if (!ModRepo.addCaseNote(interaction.guildId, number, interaction.user.id, text)) return replyError(interaction, "Case not found.");
+  if (!addCaseNote(interaction.guildId, number, interaction.user.id, text)) return replyError(interaction, "Case not found.");
   await interaction.reply({ embeds: [successEmbed(`Note added to case #${number}.`)] });
 }
 

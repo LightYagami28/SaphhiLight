@@ -64,3 +64,9 @@ better-sqlite3 are platform clients or engines; helmet, csrf-csrf, express-sessi
 express-rate-limit are security-critical and must not be reimplemented; undici is the HTTP client
 (Node's built-in fetch lacks its timeouts and agent controls); node-cron and dotenv are tiny but
 well-tested and not worth a custom replacement.
+
+## Coverage
+Tests run with `npm run test:coverage` (Node test runner, lcov at `coverage/lcov.info`). Excluded
+from coverage (`sonar.coverage.exclusions`): `src/bot/index.ts`, `src/bot/deploy-commands.ts` and
+`src/dashboard/index.ts` (process entry points that only wire modules already tested and start
+long-running servers) and `src/types/**` (type declarations, no runtime code).

@@ -1,9 +1,9 @@
-import * as AutomodRepo from "@database/repositories/automod";
-import * as JoinRoleRepo from "@database/repositories/joinRoles";
-import * as WelcomeRepo from "@database/repositories/welcome";
-import * as RoleConnRepo from "@database/repositories/roleConnections";
-import * as SocialRepo from "@database/repositories/social";
-import * as CommandsRepo from "@database/repositories/commands";
+import { listAutomodRules, createAutomodRule, deleteAutomodRule, updateAutomodRule } from "@database/repositories/automod";
+import { listJoinRoles, addJoinRole, removeJoinRole } from "@database/repositories/joinRoles";
+import { listWelcomeMessages, createWelcomeMessage, deleteWelcomeMessage, updateWelcomeMessage } from "@database/repositories/welcome";
+import { listRoleConnections, createRoleConnection, deleteRoleConnection, updateRoleConnection } from "@database/repositories/roleConnections";
+import { listSubscriptions, addSubscription, removeSubscription } from "@database/repositories/social";
+import { listCustomCommands, upsertCustomCommand, deleteCustomCommand } from "@database/repositories/commands";
 import { LOG_CATEGORIES } from "@shared/constants";
 
 export interface ModuleField {
@@ -72,10 +72,10 @@ export const MODULES: Record<string, ModuleDefinition> = {
       { name: "actions", label: "Actions (comma-separated: delete,warn,mute,kick,ban,report,message)", type: "text" },
     ],
     supportsToggle: true,
-    list: (guildId) => AutomodRepo.listAutomodRules(guildId),
+    list: (guildId) => listAutomodRules(guildId),
     create: (guildId, body) => {
       const config = automodRuleConfig(body);
-      return AutomodRepo.createAutomodRule({
+      return createAutomodRule({
         guildId,
         name: body.name,
         type: body.type as any,
@@ -88,8 +88,8 @@ export const MODULES: Record<string, ModuleDefinition> = {
         excludeChannels: [],
       });
     },
-    remove: (guildId, id) => AutomodRepo.deleteAutomodRule(guildId, id),
-    toggle: (guildId, id, enabled) => AutomodRepo.updateAutomodRule(guildId, id, { enabled }),
+    remove: (guildId, id) => deleteAutomodRule(guildId, id),
+    toggle: (guildId, id, enabled) => updateAutomodRule(guildId, id, { enabled }),
     toRow: (r) => ({ id: String(r.id), name: r.name, type: r.type, actions: r.actions.join(", "), enabled: r.enabled ? "Yes" : "No" }),
   },
 
@@ -110,9 +110,9 @@ export const MODULES: Record<string, ModuleDefinition> = {
       { name: "requiresRulesScreening", label: "Wait for rules screening", type: "checkbox" },
     ],
     supportsToggle: false,
-    list: (guildId) => JoinRoleRepo.listJoinRoles(guildId),
+    list: (guildId) => listJoinRoles(guildId),
     create: (guildId, body) =>
-      JoinRoleRepo.addJoinRole({
+      addJoinRole({
         guildId,
         roleId: body.roleId,
         delaySeconds: Number(body.delaySeconds ?? 0),
@@ -120,7 +120,7 @@ export const MODULES: Record<string, ModuleDefinition> = {
         requiresRulesScreening: body.requiresRulesScreening === "on" || body.requiresRulesScreening === "true",
         userId: null,
       }),
-    remove: (guildId, id) => JoinRoleRepo.removeJoinRole(guildId, id),
+    remove: (guildId, id) => removeJoinRole(guildId, id),
     toRow: (r) => ({ id: String(r.id), roleId: r.roleId, delaySeconds: String(r.delaySeconds), isBotRole: r.isBotRole ? "Yes" : "No" }),
   },
 
@@ -140,9 +140,9 @@ export const MODULES: Record<string, ModuleDefinition> = {
       { name: "text", label: "Message text", type: "textarea" },
     ],
     supportsToggle: true,
-    list: (guildId) => WelcomeRepo.listWelcomeMessages(guildId),
+    list: (guildId) => listWelcomeMessages(guildId),
     create: (guildId, body) =>
-      WelcomeRepo.createWelcomeMessage({
+      createWelcomeMessage({
         guildId,
         type: body.type as any,
         channelId: body.channelId || null,
@@ -153,8 +153,8 @@ export const MODULES: Record<string, ModuleDefinition> = {
         settings: {},
         enabled: true,
       }),
-    remove: (guildId, id) => WelcomeRepo.deleteWelcomeMessage(guildId, id),
-    toggle: (guildId, id, enabled) => WelcomeRepo.updateWelcomeMessage(guildId, id, { enabled }),
+    remove: (guildId, id) => deleteWelcomeMessage(guildId, id),
+    toggle: (guildId, id, enabled) => updateWelcomeMessage(guildId, id, { enabled }),
     toRow: (m) => ({ id: String(m.id), type: m.type, channelId: m.isDm ? "DM" : m.channelId ?? "", enabled: m.enabled ? "Yes" : "No" }),
   },
 
@@ -175,17 +175,17 @@ export const MODULES: Record<string, ModuleDefinition> = {
       { name: "conditions", label: "Conditions (+roleId for has, -roleId for not-has, comma separated)", type: "text" },
     ],
     supportsToggle: true,
-    list: (guildId) => RoleConnRepo.listRoleConnections(guildId),
+    list: (guildId) => listRoleConnections(guildId),
     create: (guildId, body) =>
-      RoleConnRepo.createRoleConnection({
+      createRoleConnection({
         guildId,
         mainRoleId: body.mainRoleId,
         logic: body.logic as any,
         conditions: csvToArray(body.conditions).map((t) => ({ has: t.startsWith("+"), roleId: t.slice(1) })),
         enabled: true,
       }),
-    remove: (guildId, id) => RoleConnRepo.deleteRoleConnection(guildId, id),
-    toggle: (guildId, id, enabled) => RoleConnRepo.updateRoleConnection(guildId, id, { enabled }),
+    remove: (guildId, id) => deleteRoleConnection(guildId, id),
+    toggle: (guildId, id, enabled) => updateRoleConnection(guildId, id, { enabled }),
     toRow: (c) => ({ id: String(c.id), mainRoleId: c.mainRoleId, logic: c.logic, conditions: c.conditions.map((cond: any) => `${cond.has ? "+" : "-"}${cond.roleId}`).join(" "), enabled: c.enabled ? "Yes" : "No" }),
   },
 
@@ -206,9 +206,9 @@ export const MODULES: Record<string, ModuleDefinition> = {
       { name: "displayName", label: "Display name (for ${channel} variable)", type: "text" },
     ],
     supportsToggle: false,
-    list: (guildId) => SocialRepo.listSubscriptions(guildId),
+    list: (guildId) => listSubscriptions(guildId),
     create: (guildId, body) =>
-      SocialRepo.addSubscription({
+      addSubscription({
         guildId,
         platform: body.platform as any,
         externalId: body.externalId,
@@ -220,7 +220,7 @@ export const MODULES: Record<string, ModuleDefinition> = {
         autoPublish: false,
         deleteWhenOffline: false,
       }),
-    remove: (guildId, id) => SocialRepo.removeSubscription(guildId, id),
+    remove: (guildId, id) => removeSubscription(guildId, id),
     toRow: (s) => ({ id: String(s.id), platform: s.platform, externalId: s.externalId, channelId: s.channelId }),
   },
 
@@ -235,11 +235,11 @@ export const MODULES: Record<string, ModuleDefinition> = {
     ],
     createFields: [{ name: "name", label: "Command name", type: "text" }],
     supportsToggle: false,
-    list: (guildId) => CommandsRepo.listCustomCommands(guildId),
-    create: (guildId, body) => CommandsRepo.upsertCustomCommand(guildId, body.name, {}),
+    list: (guildId) => listCustomCommands(guildId),
+    create: (guildId, body) => upsertCustomCommand(guildId, body.name, {}),
     remove: (guildId, id) => {
-      const cmd = CommandsRepo.listCustomCommands(guildId).find((c) => c.id === id);
-      return cmd ? CommandsRepo.deleteCustomCommand(guildId, cmd.name) : false;
+      const cmd = listCustomCommands(guildId).find((c) => c.id === id);
+      return cmd ? deleteCustomCommand(guildId, cmd.name) : false;
     },
     toRow: (c) => ({ id: String(c.id), name: c.name, actions: String(c.actions.length), prefixEnabled: c.prefixEnabled ? "Yes" : "No" }),
   },

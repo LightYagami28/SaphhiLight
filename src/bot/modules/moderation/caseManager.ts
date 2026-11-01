@@ -1,15 +1,15 @@
-import { EmbedBuilder, Guild, GuildMember, User } from "discord.js";
 import { inSequence } from "@shared/async";
 import { PunishmentType } from "@shared/constants";
-import * as ModRepo from "@database/repositories/moderation";
+import { createCase, getCaseByNumber, getModSettings, isRoleImmune, listActiveTimedCases, listCases, updateCase, type Case } from "@database/repositories/moderation";
 import { formatDurationMs } from "@shared/time";
 import { moderationHierarchyDenial } from "@shared/guildSafety";
 import { infoEmbed, successEmbed } from "@bot/utils/embeds";
+import { EmbedBuilder, Guild, GuildMember, User } from "discord.js";
 
 export interface PunishResult {
   ok: boolean;
   error?: string;
-  case?: ModRepo.Case;
+  case?: Case;
 }
 
 async function dmUser(guild: Guild, user: User, embed: EmbedBuilder): Promise<void> {
@@ -49,13 +49,13 @@ export async function warnMember(guild: Guild, target: User, moderator: User, re
   const member = await guild.members.fetch(target.id).catch(() => null);
   const hierarchy = await enforceModeratorHierarchy(guild, member, moderator);
   if (hierarchy) return { ok: false, error: hierarchy };
-  if (member && ModRepo.isRoleImmune(guild.id, [...member.roles.cache.keys()], "warn")) {
+  if (member && isRoleImmune(guild.id, [...member.roles.cache.keys()], "warn")) {
     return { ok: false, error: "This member is immune to warnings." };
   }
-  const settings = ModRepo.getModSettings(guild.id);
+  const settings = getModSettings(guild.id);
   if (settings.mandatoryReason && !reason) return { ok: false, error: "A reason is required for this punishment." };
 
-  const created = ModRepo.createCase({ guildId: guild.id, type: "warn", userId: target.id, moderatorId: moderator.id, reason });
+  const created = createCase({ guildId: guild.id, type: "warn", userId: target.id, moderatorId: moderator.id, reason });
   if (settings.dmOnPunish) {
     await dmUser(guild, target, punishmentEmbed(guild, "warn", reason, created.caseNumber, null, settings.showModeratorInDm, moderator.tag));
   }
@@ -67,10 +67,10 @@ export async function muteMember(guild: Guild, target: User, moderator: User, du
   if (!member) return { ok: false, error: "That user is not a member of this server." };
   const hierarchy = await enforceModeratorHierarchy(guild, member, moderator);
   if (hierarchy) return { ok: false, error: hierarchy };
-  if (ModRepo.isRoleImmune(guild.id, [...member.roles.cache.keys()], "mute")) {
+  if (isRoleImmune(guild.id, [...member.roles.cache.keys()], "mute")) {
     return { ok: false, error: "This member is immune to mutes." };
   }
-  const settings = ModRepo.getModSettings(guild.id);
+  const settings = getModSettings(guild.id);
   if (settings.mandatoryReason && !reason) return { ok: false, error: "A reason is required for this punishment." };
   if (!member.moderatable) return { ok: false, error: "I do not have permission to timeout this member (role hierarchy)." };
 
@@ -78,7 +78,7 @@ export async function muteMember(guild: Guild, target: User, moderator: User, du
   await member.timeout(cappedMs, reason ?? undefined);
 
   const expiresAt = new Date(Date.now() + durationMs);
-  const created = ModRepo.createCase({ guildId: guild.id, type: "mute", userId: target.id, moderatorId: moderator.id, reason, durationMs, expiresAt });
+  const created = createCase({ guildId: guild.id, type: "mute", userId: target.id, moderatorId: moderator.id, reason, durationMs, expiresAt });
   if (settings.dmOnPunish) {
     await dmUser(guild, target, punishmentEmbed(guild, "mute", reason, created.caseNumber, durationMs, settings.showModeratorInDm, moderator.tag));
   }
@@ -92,9 +92,9 @@ export async function unmuteMember(guild: Guild, target: User, moderator: User, 
   if (member?.isCommunicationDisabled()) {
     await member.timeout(null, reason ?? "Unmuted").catch(() => null);
   }
-  const active = ModRepo.listCases(guild.id, { userId: target.id, type: "mute", activeOnly: true }, 1)[0];
-  if (active) ModRepo.updateCase(guild.id, active.caseNumber, { active: false });
-  const settings = ModRepo.getModSettings(guild.id);
+  const active = listCases(guild.id, { userId: target.id, type: "mute", activeOnly: true }, 1)[0];
+  if (active) updateCase(guild.id, active.caseNumber, { active: false });
+  const settings = getModSettings(guild.id);
   if (settings.dmOnUnpunish) {
     const reasonLine = reason ? `\nReason: ${reason}` : "";
     await dmUser(guild, target, successEmbed(`You have been unmuted in **${guild.name}**.${reasonLine}`));
@@ -107,22 +107,22 @@ export async function kickMember(guild: Guild, target: User, moderator: User, re
   if (!member) return { ok: false, error: "That user is not a member of this server." };
   const hierarchy = await enforceModeratorHierarchy(guild, member, moderator);
   if (hierarchy) return { ok: false, error: hierarchy };
-  if (ModRepo.isRoleImmune(guild.id, [...member.roles.cache.keys()], "kick")) {
+  if (isRoleImmune(guild.id, [...member.roles.cache.keys()], "kick")) {
     return { ok: false, error: "This member is immune to kicks." };
   }
   if (!member.kickable) return { ok: false, error: "I do not have permission to kick this member (role hierarchy)." };
 
-  const settings = ModRepo.getModSettings(guild.id);
+  const settings = getModSettings(guild.id);
   if (settings.mandatoryReason && !reason) return { ok: false, error: "A reason is required for this punishment." };
 
   if (settings.dmOnPunish) {
-    const created = ModRepo.createCase({ guildId: guild.id, type: "kick", userId: target.id, moderatorId: moderator.id, reason });
+    const created = createCase({ guildId: guild.id, type: "kick", userId: target.id, moderatorId: moderator.id, reason });
     await dmUser(guild, target, punishmentEmbed(guild, "kick", reason, created.caseNumber, null, settings.showModeratorInDm, moderator.tag));
     await member.kick(reason ?? undefined);
     return { ok: true, case: created };
   }
   await member.kick(reason ?? undefined);
-  const created = ModRepo.createCase({ guildId: guild.id, type: "kick", userId: target.id, moderatorId: moderator.id, reason });
+  const created = createCase({ guildId: guild.id, type: "kick", userId: target.id, moderatorId: moderator.id, reason });
   return { ok: true, case: created };
 }
 
@@ -130,16 +130,16 @@ export async function banMember(guild: Guild, target: User, moderator: User, rea
   const member = await guild.members.fetch(target.id).catch(() => null);
   const hierarchy = await enforceModeratorHierarchy(guild, member, moderator);
   if (hierarchy) return { ok: false, error: hierarchy };
-  if (member && ModRepo.isRoleImmune(guild.id, [...member.roles.cache.keys()], "ban")) {
+  if (member && isRoleImmune(guild.id, [...member.roles.cache.keys()], "ban")) {
     return { ok: false, error: "This member is immune to bans." };
   }
   if (member && !member.bannable) return { ok: false, error: "I do not have permission to ban this member (role hierarchy)." };
 
-  const settings = ModRepo.getModSettings(guild.id);
+  const settings = getModSettings(guild.id);
   if (settings.mandatoryReason && !reason) return { ok: false, error: "A reason is required for this punishment." };
 
   const expiresAt = durationMs ? new Date(Date.now() + durationMs) : undefined;
-  const created = ModRepo.createCase({ guildId: guild.id, type: "ban", userId: target.id, moderatorId: moderator.id, reason, durationMs, expiresAt });
+  const created = createCase({ guildId: guild.id, type: "ban", userId: target.id, moderatorId: moderator.id, reason, durationMs, expiresAt });
 
   if (settings.dmOnPunish) {
     await dmUser(guild, target, punishmentEmbed(guild, "ban", reason, created.caseNumber, durationMs, settings.showModeratorInDm, moderator.tag));
@@ -152,23 +152,23 @@ export async function unbanMember(guild: Guild, targetId: string, moderator: Use
   const banned = await guild.bans.fetch(targetId).catch(() => null);
   if (!banned) return { ok: false, error: "That user is not banned." };
   await guild.members.unban(targetId, reason ?? undefined);
-  const active = ModRepo.listCases(guild.id, { userId: targetId, type: "ban", activeOnly: true }, 1)[0];
-  if (active) ModRepo.updateCase(guild.id, active.caseNumber, { active: false });
+  const active = listCases(guild.id, { userId: targetId, type: "ban", activeOnly: true }, 1)[0];
+  if (active) updateCase(guild.id, active.caseNumber, { active: false });
   return { ok: true, case: active };
 }
 
 export function unwarnCase(guild: Guild, caseNumber: number): PunishResult {
-  const existing = ModRepo.getCaseByNumber(guild.id, caseNumber);
+  const existing = getCaseByNumber(guild.id, caseNumber);
   if (!existing || existing.type !== "warn") return { ok: false, error: "No matching warn case found." };
-  const updated = ModRepo.updateCase(guild.id, caseNumber, { active: false })!;
+  const updated = updateCase(guild.id, caseNumber, { active: false })!;
   return { ok: true, case: updated };
 }
 
 /** Runs on an interval to lift expired timed mutes/bans (Discord timeouts self-expire, but bans need explicit unban). */
 export async function processExpiredPunishments(guild: Guild): Promise<void> {
-  const expired = ModRepo.listActiveTimedCases("ban").filter((c) => c.guildId === guild.id);
+  const expired = listActiveTimedCases("ban").filter((c) => c.guildId === guild.id);
   await inSequence(expired, async (c) => {
     await guild.members.unban(c.userId, "Temporary ban expired").catch(() => null);
-    ModRepo.updateCase(guild.id, c.caseNumber, { active: false });
+    updateCase(guild.id, c.caseNumber, { active: false });
   });
 }

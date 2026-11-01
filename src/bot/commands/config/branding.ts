@@ -3,6 +3,7 @@ import { SlashOnlyCommand } from "@bot/structures/command";
 import { getBrandingConfig, updateBrandingConfig } from "@database/repositories/branding";
 import { encryptSecret } from "@shared/crypto";
 import { successEmbed, infoEmbed, errorEmbed } from "@bot/utils/embeds";
+import { getActiveClients } from "@bot/runner";
 
 const TOKEN_SHAPE_RE = /^[\w-]{20,}\.[\w-]{6,}\.[\w-]{20,}$/;
 
@@ -71,7 +72,6 @@ const command: SlashOnlyCommand = {
       const statusText = interaction.options.getString("statustext");
       updateBrandingConfig(guildId, { botStatusText: statusText });
 
-      const { getActiveClients } = await import("@bot/runner");
       const client = getActiveClients().find((c) => c.isBranded && c.brandedGuildIds?.has(guildId));
       if (client && statusText) {
         client.user?.setPresence({ activities: [{ name: statusText, type: ActivityType.Custom }] });

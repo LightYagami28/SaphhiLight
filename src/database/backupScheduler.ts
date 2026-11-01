@@ -72,4 +72,4 @@ export function startBackupScheduler(): void {
   console.log(`[backup] scheduled daily Supabase backup (cron: "${env.backupCron}")`);
 }
 
-export { runBackup as runBackupNow };
+export const runBackupNow = runBackup;

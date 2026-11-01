@@ -1,10 +1,10 @@
-import { BotEvent } from "@bot/handlers/eventHandler";
 import { runJoinGuard } from "@bot/modules/automod/joinGuard";
 import { listJoinRoles } from "@database/repositories/joinRoles";
 import { sendWelcomeMessage } from "@bot/modules/welcome/dispatcher";
 import { evaluateRoleConnectionsForMember } from "@bot/modules/roleconnections/evaluator";
 import { logModuleEvent } from "@bot/modules/logging/logger";
 import { addRoleIfAssignable } from "@bot/utils/roleAssignment";
+import { BotEvent } from "@bot/handlers/eventHandler";
 
 const event: BotEvent<"guildMemberAdd"> = {
   name: "guildMemberAdd",

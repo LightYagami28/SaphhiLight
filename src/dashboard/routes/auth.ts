@@ -1,5 +1,5 @@
 import { Router } from "express";
-import rateLimit from "express-rate-limit";
+import { rateLimit } from "express-rate-limit";
 import { buildAuthorizeUrl, generateState, completeLogin } from "@dashboard/auth";
 import { getDashboardUser } from "@database/repositories/dashboardUsers";
 import { doubleCsrfProtection } from "@dashboard/middleware/csrf";

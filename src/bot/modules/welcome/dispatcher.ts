@@ -1,9 +1,9 @@
-import { GuildMember, Role, TextChannel } from "discord.js";
 import { inSequence } from "@shared/async";
 import { listWelcomeMessages, pickWeighted, WelcomeMessage } from "@database/repositories/welcome";
 import { hasBoostedBefore, recordFirstBoost } from "@database/repositories/boostHistory";
 import { WelcomeMessageType } from "@shared/constants";
 import { applyVariables } from "@shared/variables";
+import { GuildMember, Role, TextChannel } from "discord.js";
 
 function groupMessages(messages: WelcomeMessage[]): WelcomeMessage[] {
   const grouped = new Map<string, WelcomeMessage[]>();

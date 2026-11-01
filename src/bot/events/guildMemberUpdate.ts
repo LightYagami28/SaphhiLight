@@ -1,8 +1,8 @@
-import { BotEvent } from "@bot/handlers/eventHandler";
 import { sendWelcomeMessage } from "@bot/modules/welcome/dispatcher";
 import { evaluateRoleConnectionsForMember } from "@bot/modules/roleconnections/evaluator";
 import { logModuleEvent } from "@bot/modules/logging/logger";
 import { isIgnored } from "@database/repositories/logging";
+import { BotEvent } from "@bot/handlers/eventHandler";
 
 const event: BotEvent<"guildMemberUpdate"> = {
   name: "guildMemberUpdate",

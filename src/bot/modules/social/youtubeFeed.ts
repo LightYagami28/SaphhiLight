@@ -25,7 +25,7 @@ function tag(xml: string, name: string): string | undefined {
 
 /** Minimal parser for YouTube's Atom channel feed (`<entry>` list); not a general XML parser. */
 export function parseYoutubeFeed(xml: string): FeedEntry[] {
-  const feedHead = xml.split(/<entry[\s>]/)[0] ?? "";
+  const feedHead = xml.split(/<entry[\s>]/)[0];
   const feedAuthor = tag(feedHead.replace(/^[\s\S]*?<author>/, "<author>"), "name") ?? "";
   const entries: FeedEntry[] = [];
   for (const m of xml.matchAll(/<entry(?:\s[^>]*)?>([\s\S]*?)<\/entry>/g)) {

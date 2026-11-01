@@ -6,6 +6,7 @@ import { checkCooldown } from "@bot/utils/cooldowns";
 import { isOwner, isServerManager } from "@bot/utils/permissions";
 import { getDefaultCommandSettings } from "@database/repositories/commands";
 import { errorEmbed } from "@bot/utils/embeds";
+import { handleComponentInteraction } from "@bot/modules/componentRouter";
 
 type GuildCommandInteraction = ChatInputCommandInteraction<"cached">;
 
@@ -68,7 +69,6 @@ const event: BotEvent<"interactionCreate"> = {
     }
 
     if (interaction.isButton() || interaction.isStringSelectMenu()) {
-      const { handleComponentInteraction } = await import("@bot/modules/componentRouter");
       await handleComponentInteraction(interaction).catch((err) => console.error("[component]", err));
     }
   },
