@@ -1,6 +1,6 @@
-import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import vm from "node:vm";
+import { afterEach } from "node:test";
+import { inSequence } from "../../src/shared/async";
 
 type Handler = (event: any) => unknown;
 
@@ -22,7 +22,9 @@ export class FakeElement {
   constructor(public tag = "div") {}
 
   addEventListener(type: string, fn: Handler): void {
-    (this.listeners[type] ??= []).push(fn);
+    const handlers = this.listeners[type] ?? [];
+    handlers.push(fn);
+    this.listeners[type] = handlers;
   }
   appendChild(child: FakeElement): FakeElement {
     child.parent = this;
@@ -42,7 +44,7 @@ export class FakeElement {
     return (this.queries[selector] as FakeElement[]) ?? [];
   }
   async fire(type: string, event: any = { preventDefault() {}, target: this }): Promise<void> {
-    for (const fn of this.listeners[type] ?? []) await fn(event);
+    await inSequence(this.listeners[type] ?? [], async (fn) => fn(event));
   }
 }
 
@@ -69,7 +71,24 @@ export interface Page {
   load(): Promise<void>;
 }
 
-/** Builds a sandbox with a fake document/fetch and runs scripts from src/dashboard/public/js inside it. */
+const restoreFns: Array<() => void> = [];
+
+function setGlobal(name: string, value: unknown): void {
+  const g = globalThis as Record<string, unknown>;
+  const had = Object.prototype.hasOwnProperty.call(g, name);
+  const previous = g[name];
+  g[name] = value;
+  restoreFns.push(() => {
+    if (had) g[name] = previous;
+    else delete g[name];
+  });
+}
+
+afterEach(() => {
+  while (restoreFns.length) restoreFns.pop()!();
+});
+
+/** Builds a fake browser environment with a fake document/fetch and runs scripts from src/dashboard/public/js inside it. */
 export function createPage(responses: FakeResponse[]): Page {
   const calls: FakeFetchCall[] = [];
   const alerts: string[] = [];
@@ -96,12 +115,11 @@ export function createPage(responses: FakeResponse[]): Page {
       text: async () => r.text ?? "",
     };
   };
-  const context = vm.createContext({
+  const overrides: Record<string, unknown> = {
     document,
     window,
     fetch: fetchFake,
     alert: (m: string) => alerts.push(m),
-    console: { error: (e: unknown) => logged.push(e) },
     setTimeout: (fn: () => void) => timers.push(fn),
     FormData: class {
       constructor(private form: any) {}
@@ -109,9 +127,14 @@ export function createPage(responses: FakeResponse[]): Page {
         for (const [k, v] of Object.entries(this.form.formData ?? {})) cb(v as string, k);
       }
     },
-    JSON,
-    String,
-    Error,
+  };
+  for (const [name, value] of Object.entries(overrides)) setGlobal(name, value);
+  const realConsoleError = console.error;
+  console.error = (e: unknown) => {
+    logged.push(e);
+  };
+  restoreFns.push(() => {
+    console.error = realConsoleError;
   });
   return {
     document,
@@ -122,9 +145,11 @@ export function createPage(responses: FakeResponse[]): Page {
     timers,
     run(file) {
       const path = join(process.cwd(), "src/dashboard/public/js", file);
-      vm.runInContext(readFileSync(path, "utf8"), context, { filename: path });
-      // Browser scripts share one global scope: expose apiFetch to later scripts.
-      if (window.apiFetch) (context as any).apiFetch = window.apiFetch;
+      // Browser scripts are plain scripts: run them by requiring a fresh copy.
+      delete require.cache[path];
+      require(path);
+      // They share one global scope in the browser: expose apiFetch to later scripts.
+      if (window.apiFetch) setGlobal("apiFetch", window.apiFetch);
     },
     load: () => document.fire("DOMContentLoaded"),
   };

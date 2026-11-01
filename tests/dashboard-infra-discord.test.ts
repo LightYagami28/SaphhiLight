@@ -3,6 +3,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { MockAgent, setGlobalDispatcher } from "undici";
 import { env } from "../src/shared/env";
+import { inSequence } from "../src/shared/async";
 import {
   fetchBotUserId,
   fetchChannelGuild,
@@ -225,8 +226,8 @@ test("validateModuleCreate allows modules it has no rules for", async () => {
 });
 
 test("validateModuleCreate rejects social subscriptions without a valid channel id", async () => {
-  for (const body of [{}, { channelId: 5 }, { channelId: "abc" }]) {
-    const result = await validateModuleCreate("social", G, ACTOR, body);
+  const results = await Promise.all([{}, { channelId: 5 }, { channelId: "abc" }].map((body) => validateModuleCreate("social", G, ACTOR, body)));
+  for (const result of results) {
     assert.deepEqual(result, { ok: false, status: 400, error: "Choose a text channel in this server." });
   }
 });
@@ -270,24 +271,25 @@ test("validateModuleCreate checks the main role of role connections", async () =
 
 test("validateModuleCreate rejects malformed role or user ids", async () => {
   serve(guildData());
-  for (const [user, body] of [
+  const cases = [
     [ACTOR, {}],
     [ACTOR, { roleId: 7 }],
     [ACTOR, { roleId: "short" }],
     ["short", { roleId: TARGET }],
-  ] as const) {
-    const result = await validateModuleCreate("joinroles", G, user, body);
+  ] as const;
+  const results = await Promise.all(cases.map(([user, body]) => validateModuleCreate("joinroles", G, user, body)));
+  for (const result of results) {
     assert.deepEqual(result, { ok: false, status: 400, error: "That role does not exist in this server." });
   }
 });
 
 test("validateModuleCreate reports 503 when Discord data is unavailable", async () => {
   const unavailable = { status: 500 };
-  for (const missing of [`/guilds/${G}/roles`, `/guilds/${G}`, `/guilds/${G}/members/${ACTOR}`, `/guilds/${G}/members/${BOT}`]) {
+  await inSequence([`/guilds/${G}/roles`, `/guilds/${G}`, `/guilds/${G}/members/${ACTOR}`, `/guilds/${G}/members/${BOT}`], async (missing) => {
     serve(guildData({ [missing]: unavailable }));
     const result = await validateModuleCreate("joinroles", G, ACTOR, { roleId: TARGET });
     assert.deepEqual(result, { ok: false, status: 503, error: "Could not verify this change with Discord. Try again." }, missing);
-  }
+  });
 });
 
 test("validateModuleCreate reports 503 when the bot member roles cannot be read", async () => {

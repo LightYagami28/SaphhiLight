@@ -261,10 +261,10 @@ test("upsertDashboardUser inserts then updates the same user", () => {
   };
   upsertDashboardUser(base);
   assert.deepEqual(getDashboardUser("d1"), base);
-  upsertDashboardUser({ ...base, username: "bob", avatarUrl: "http://x/y.png", accessToken: "a2" });
+  upsertDashboardUser({ ...base, username: "bob", avatarUrl: "https://x/y.png", accessToken: "a2" });
   const updated = getDashboardUser("d1")!;
   assert.equal(updated.username, "bob");
-  assert.equal(updated.avatarUrl, "http://x/y.png");
+  assert.equal(updated.avatarUrl, "https://x/y.png");
   assert.equal(updated.accessToken, "a2");
   assert.equal(updated.refreshToken, "r1");
 });
@@ -316,7 +316,7 @@ test("findGuildByStripeCustomer finds the guild or returns null", () => {
 test("listActiveBrandedGuilds returns only guilds with active status", () => {
   updateBrandingConfig("br5", { status: "active" });
   updateBrandingConfig("br6", { status: "canceled" });
-  const ids = listActiveBrandedGuilds().map((b) => b.guildId);
-  assert.ok(ids.includes("br5"));
-  assert.ok(!ids.includes("br6"));
+  const ids = new Set(listActiveBrandedGuilds().map((b) => b.guildId));
+  assert.ok(ids.has("br5"));
+  assert.ok(!ids.has("br6"));
 });

@@ -234,9 +234,9 @@ test("appealform list reports when empty, then shows drafts and published forms"
   await exec(appealform, { guild, sub: "create", values: { name: "Live" } });
   const forms = listAppealForms(guild.id);
   await exec(appealform, { guild, sub: "publish", values: { id: forms[1].id, published: true } });
-  const lines = description((await exec(appealform, { guild, sub: "list" })).replies[0]).split("\n");
-  assert.ok(lines.includes(`\`#${forms[0].id}\` **Draft** (draft)`));
-  assert.ok(lines.includes(`\`#${forms[1].id}\` **Live** (published)`));
+  const lines = new Set(description((await exec(appealform, { guild, sub: "list" })).replies[0]).split("\n"));
+  assert.ok(lines.has(`\`#${forms[0].id}\` **Draft** (draft)`));
+  assert.ok(lines.has(`\`#${forms[1].id}\` **Live** (published)`));
 });
 
 test("appealform delete removes a form and reports unknown ids", async () => {
@@ -449,9 +449,9 @@ test("template list reports when empty and then describes templates", async () =
   await tpl(guild, "create", { name: "plain", text: "a" });
   await tpl(guild, "create", { name: "fancy", text: "b", sticky: true });
   await tpl(guild, "addbutton", { name: "fancy", label: "L", style: "Primary", actiontype: "send_channel" });
-  const lines = description((await tpl(guild, "list")).replies[0]).split("\n");
-  assert.ok(lines.includes("`plain` - 0 button(s)"));
-  assert.ok(lines.includes("`fancy` - 1 button(s) (sticky)"));
+  const lines = new Set(description((await tpl(guild, "list")).replies[0]).split("\n"));
+  assert.ok(lines.has("`plain` - 0 button(s)"));
+  assert.ok(lines.has("`fancy` - 1 button(s) (sticky)"));
 });
 
 test("template delete removes a template and reports unknown names", async () => {

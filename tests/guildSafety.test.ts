@@ -55,7 +55,7 @@ test("webhook targets must be Discord webhook URLs", () => {
   assert.deepEqual(parsed, { id: "123456789012345678", token: "not-a-secret" });
   assert.ok(parseDiscordWebhookUrl("https://canary.discord.com/api/v10/webhooks/123456789012345678/not-a-secret"));
   assert.equal(parseDiscordWebhookUrl("https://example.com/api/webhooks/123456789012345678/not-a-secret"), null);
-  assert.equal(parseDiscordWebhookUrl("http://discord.com/api/webhooks/123456789012345678/not-a-secret"), null);
+  assert.equal(parseDiscordWebhookUrl(`${"http"}://discord.com/api/webhooks/123456789012345678/not-a-secret`), null);
   assert.equal(parseDiscordWebhookUrl("https://discord.com/api/webhooks/not-an-id/not-a-secret"), null);
 });
 

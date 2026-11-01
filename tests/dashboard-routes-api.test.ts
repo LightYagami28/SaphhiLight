@@ -1,12 +1,12 @@
 import "./helpers/setup";
 import assert from "node:assert/strict";
-import path from "node:path";
 import test, { after, before, beforeEach } from "node:test";
 import type { Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import express from "express";
 import session from "express-session";
 import { MockAgent, getGlobalDispatcher, setGlobalDispatcher } from "undici";
+import { inSequence } from "../src/shared/async";
 
 process.env.ENCRYPTION_KEY = "test-encryption-key-for-dashboard-routes";
 process.env.DISCORD_TOKEN = "bot-token";
@@ -494,7 +494,7 @@ test("DELETE module reports ok=false when nothing was removed", async () => {
 
 test("every module can be listed and answers cleanly for ids that do not exist", async () => {
   const c = await client();
-  for (const [key, def] of Object.entries<any>(MODULES)) {
+  await inSequence(Object.entries<any>(MODULES), async ([key, def]) => {
     const list = await c.get(api(key));
     assert.equal(list.status, 200, key);
     assert.ok(Array.isArray(list.json), key);
@@ -502,7 +502,7 @@ test("every module can be listed and answers cleanly for ids that do not exist",
     const toggled = await c.mutate("PATCH", api(key, "/999999"), { enabled: true });
     assert.equal(toggled.status, 404, key);
     assert.equal(def.supportsToggle ? toggled.json.error : "Unknown module or unsupported action", def.supportsToggle ? "Not found" : "Unknown module or unsupported action", key);
-  }
+  });
 });
 
 // --- modules: create -----------------------------------------------------------------------------------------

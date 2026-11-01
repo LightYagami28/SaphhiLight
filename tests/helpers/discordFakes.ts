@@ -252,7 +252,9 @@ export function fakeInteraction(opts: Vals = {}) {
     edits,
     state,
     reply: async (payload: any) => void replies.push(payload),
-    deferReply: async () => void (state.deferred = true),
+    deferReply: async () => {
+      state.deferred = true;
+    },
     editReply: async (payload: any) => void edits.push(payload),
   } as any;
 }

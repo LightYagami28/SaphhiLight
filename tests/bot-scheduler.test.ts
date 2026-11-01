@@ -4,13 +4,13 @@ import test, { mock } from "node:test";
 import { ChannelType, WebhookClient } from "discord.js";
 import { addSubscription, listAllSubscriptions, listSubscriptions, removeSubscription, updateSubscriptionState } from "../src/database/repositories/social";
 import { env } from "../src/shared/env";
-import { flush, makeChannel, quiet, snow } from "./helpers/botFakes";
+import { flush, makeChannel, quiet, snow, spy, each } from "./helpers/botFakes";
 
 // The platform fetchers are replaced before the scheduler is loaded, so no network is ever touched.
 const fake = {
-  youtube: async (_id: string): Promise<any[]> => [],
-  twitch: async (_id: string): Promise<any> => ({ isLive: false }),
-  tiktok: async (_id: string): Promise<any[]> => [],
+  youtube: (async () => []) as (id: string) => Promise<any[]>,
+  twitch: (async () => ({ isLive: false })) as (id: string) => Promise<any>,
+  tiktok: (async () => []) as (id: string) => Promise<any[]>,
 };
 
 function stubModule(relative: string, exports: Record<string, unknown>): void {
@@ -69,8 +69,8 @@ function clientFor(guildId: string, channel?: any, over: any = {}) {
 }
 
 function postedChannel(guildId: string, over: any = {}) {
-  const msg = { id: over.msgId ?? "posted-1", crosspost: over.crosspost ?? mock.fn(async () => undefined) };
-  const channel = makeChannel({ guildId, id: over.id, type: over.type, textBased: over.textBased, noGuild: over.noGuild, send: over.send ?? mock.fn(async (_p: unknown) => msg) });
+  const msg = { id: over.msgId ?? "posted-1", crosspost: over.crosspost ?? spy(async () => undefined) };
+  const channel = makeChannel({ guildId, id: over.id, type: over.type, textBased: over.textBased, noGuild: over.noGuild, send: over.send ?? spy(async () => msg) });
   if (over.guildId !== undefined) channel.guildId = over.guildId;
   return { channel, msg };
 }
@@ -84,7 +84,7 @@ async function poll(platform: Platform, clients: any[] = []): Promise<void> {
   try {
     startSocialScheduler(() => clients);
     mock.timers.tick(1000);
-    for (let i = 0; i < 30; i++) await flush();
+    await each(Array.from({ length: 30 }), flush);
   } finally {
     mock.timers.reset();
   }
@@ -198,7 +198,7 @@ test("delivery skips clients that do not own the guild", async () => {
 test("delivery tolerates a failing send and crossposts announcement channels when asked", async () => {
   reset();
   const failing = subscribe("youtube");
-  const broken = postedChannel(failing.guildId, { id: failing.channelId, send: mock.fn(async () => { throw new Error("no access"); }) });
+  const broken = postedChannel(failing.guildId, { id: failing.channelId, send: spy(async () => { throw new Error("no access"); }) });
   await announce(failing, [clientFor(failing.guildId, broken.channel)]);
   assert.equal(broken.channel.send.mock.callCount(), 1);
 
@@ -208,7 +208,7 @@ test("delivery tolerates a failing send and crossposts announcement channels whe
   assert.equal(published.msg.crosspost.mock.callCount(), 1);
 
   const stubborn = subscribe("youtube", { autoPublish: true });
-  const refusing = postedChannel(stubborn.guildId, { id: stubborn.channelId, type: ChannelType.GuildAnnouncement, crosspost: mock.fn(async () => { throw new Error("already published"); }) });
+  const refusing = postedChannel(stubborn.guildId, { id: stubborn.channelId, type: ChannelType.GuildAnnouncement, crosspost: spy(async () => { throw new Error("already published"); }) });
   await announce(stubborn, [clientFor(stubborn.guildId, refusing.channel)]);
   assert.equal(refusing.msg.crosspost.mock.callCount(), 1);
 
@@ -228,7 +228,12 @@ test("delivery tolerates a failing send and crossposts announcement channels whe
 function fakeDiscordWebhook(guildId: string | null | undefined, status = 200, jsonFails = false) {
   return mock.method(undici, "request", async () => ({
     statusCode: status,
-    body: { json: async () => { if (jsonFails) throw new Error("bad json"); return { guild_id: guildId }; } },
+    body: {
+      json: async () => {
+        if (jsonFails) throw new Error("bad json");
+        return { guild_id: guildId };
+      },
+    },
   }));
 }
 
@@ -236,10 +241,11 @@ test("webhook delivery posts through the webhook after verifying it belongs to t
   reset();
   const sub = subscribe("youtube", { webhookUrl: WEBHOOK, pingRoleId: "ping" });
   const check = fakeDiscordWebhook(sub.guildId);
-  const send = mock.method(WebhookClient.prototype, "send", async (_p: any) => ({ id: "wh-1" }) as any);
+  const send = mock.method(WebhookClient.prototype, "send", async () => ({ id: "wh-1" }) as any);
   await announce(sub, []);
   assert.equal(check.mock.calls[0].arguments[0], `https://discord.com/api/v10/webhooks/123456789012345678/${TOKEN}`);
-  assert.match(send.mock.calls[0].arguments[0].content, /^<@&ping> 📺/);
+  const payload = send.mock.calls[0]?.arguments[0] as { content: string };
+  assert.match(payload.content, /^<@&ping> 📺/);
   assert.equal(state(sub.guildId).lastSeenId, "new");
   send.mock.restore();
   check.mock.restore();
@@ -247,17 +253,17 @@ test("webhook delivery posts through the webhook after verifying it belongs to t
 
 test("webhook delivery refuses invalid urls, foreign guilds, error statuses and broken responses", async () => {
   reset();
-  const send = mock.method(WebhookClient.prototype, "send", async (_p: any) => ({ id: "wh-1" }) as any);
+  const send = mock.method(WebhookClient.prototype, "send", async () => ({ id: "wh-1" }) as any);
   const invalid = subscribe("youtube", { webhookUrl: "https://evil.example/hook" });
   await announce(invalid, []);
 
   const scenarios: [string | null | undefined, number, boolean][] = [["other-guild", 200, false], [undefined, 200, false], ["same", 500, false], ["same", 200, true]];
-  for (const [guild, status, jsonFails] of scenarios) {
+  await each(scenarios, async ([guild, status, jsonFails]) => {
     const sub = subscribe("youtube", { webhookUrl: WEBHOOK });
     const check = fakeDiscordWebhook(guild === "same" ? sub.guildId : guild, status, jsonFails);
     await announce(sub, []);
     check.mock.restore();
-  }
+  });
   assert.equal(send.mock.callCount(), 0);
   send.mock.restore();
 });
@@ -272,14 +278,14 @@ test("webhook delivery survives request and send failures", async () => {
   failingRequest.mock.restore();
 
   const check = fakeDiscordWebhook(sub.guildId);
-  const failingSend = mock.method(WebhookClient.prototype, "send", async (_p: any) => {
+  const failingSend = mock.method(WebhookClient.prototype, "send", async () => {
     throw new Error("webhook deleted");
   });
   await announce(sub, []);
   assert.equal(failingSend.mock.callCount(), 1);
   failingSend.mock.restore();
 
-  const silent = mock.method(WebhookClient.prototype, "send", async (_p: any) => undefined as any);
+  const silent = mock.method(WebhookClient.prototype, "send", async () => undefined as any);
   await announce(sub, []);
   assert.equal(silent.mock.callCount(), 1);
   silent.mock.restore();
@@ -365,16 +371,16 @@ test("twitch polling keeps going when the live message cannot be deleted", async
     { name: "channel without guild", client: (s: any) => clientFor(s.guildId, postedChannel(s.guildId, { id: s.channelId, noGuild: true }).channel) },
     {
       name: "delete rejects",
-      client: (s: any) => clientFor(s.guildId, makeChannel({ id: s.channelId, guildId: s.guildId, deleteMessage: mock.fn(async () => { throw new Error("gone"); }) })),
+      client: (s: any) => clientFor(s.guildId, makeChannel({ id: s.channelId, guildId: s.guildId, deleteMessage: spy(async () => { throw new Error("gone"); }) })),
     },
   ];
-  for (const scenario of scenarios) {
+  await each(scenarios, async (scenario) => {
     const sub = subscribe("twitch", { deleteWhenOffline: true });
     updateSubscriptionState(sub.id, { isLive: true, liveMessageId: "live-msg" });
     const client = scenario.client(sub);
     await poll("twitch", client ? [client] : []);
     assert.equal(state(sub.guildId).isLive, false, scenario.name);
-  }
+  });
 });
 
 test("twitch polling leaves the message alone when deletion is off or there is no message", async () => {

@@ -13,7 +13,7 @@ import { setLoggingChannel } from "../src/database/repositories/logging";
 import { createRoleConnection } from "../src/database/repositories/roleConnections";
 import { createWelcomeMessage } from "../src/database/repositories/welcome";
 import { updateJoinGuardConfig } from "../src/database/repositories/automod";
-import { addChannel, flush, makeChannel, makeGuild, makeMember, makeRole, makeUser, quiet, setMe, snow } from "./helpers/botFakes";
+import { addChannel, flush, makeChannel, makeGuild, makeMember, makeRole, makeUser, quiet, setMe, snow, spy, each } from "./helpers/botFakes";
 
 function roleGuild(over: any = {}): any {
   const guild = makeGuild({ id: snow(), ownerId: "the-owner", ...over });
@@ -75,7 +75,7 @@ test("executeAction direct messages the member and ignores delivery failures", a
   const { ctx, member } = actionCtx();
   await executeAction({ type: "dm_user", content: "psst" }, ctx);
   assert.deepEqual(member.send.mock.calls[0].arguments[0], { content: "psst" });
-  member.send = mock.fn(async () => {
+  member.send = spy(async () => {
     throw new Error("DMs closed");
   });
   await executeAction({ type: "dm_user" }, ctx);
@@ -100,7 +100,7 @@ test("executeAction adds, removes, toggles and sets roles", async () => {
 test("executeAction ignores role actions without a role and refuses roles the bot cannot assign", async () => {
   const warn = quiet("warn");
   const { ctx, guild, member } = actionCtx();
-  for (const type of ["add_role", "remove_role", "toggle_role", "set_role"] as const) await executeAction({ type }, ctx);
+  await each(["add_role", "remove_role", "toggle_role", "set_role"] as const, (type) => executeAction({ type }, ctx));
   const managed = makeRole({ id: snow(), managed: true, guildId: guild.id });
   guild.roles.cache.set(managed.id, managed);
   await executeAction({ type: "add_role", roleId: managed.id }, ctx);
@@ -112,7 +112,7 @@ test("executeAction ignores role actions without a role and refuses roles the bo
 test("executeActions runs the actions in order", async () => {
   const { ctx, channel } = actionCtx();
   const order: string[] = [];
-  channel.send = mock.fn(async (p: any) => {
+  channel.send = spy(async (p: any) => {
     await flush();
     order.push(p.content);
   });
@@ -133,8 +133,8 @@ function component(guild: any, customId: string, over: any = {}): any {
     channel,
     replied: over.replied ?? false,
     deferred: over.deferred ?? false,
-    reply: mock.fn(async (_p: unknown) => undefined),
-    deferUpdate: over.deferUpdate ?? mock.fn(async () => undefined),
+    reply: spy(async () => undefined),
+    deferUpdate: over.deferUpdate ?? spy(async () => undefined),
   };
 }
 
@@ -167,13 +167,13 @@ test("handleComponentInteraction runs a button action and acknowledges the click
 test("handleComponentInteraction does not defer twice and swallows a failing acknowledgement", async () => {
   const guild = roleGuild();
   const t = upsertTemplate(guild.id, "twice", { buttons: [{ id: "b1", label: "Go", style: "primary", action: { type: "send_channel", content: "x" } }] });
-  for (const state of [{ replied: true }, { deferred: true }]) {
+  await each([{ replied: true }, { deferred: true }], async (state) => {
     const it = component(guild, `tplbtn:${t.id}:b1`, state);
     await handleComponentInteraction(it);
     assert.equal(it.deferUpdate.mock.callCount(), 0);
-  }
+  });
   const failing = component(guild, `tplbtn:${t.id}:b1`, {
-    deferUpdate: mock.fn(async () => {
+    deferUpdate: spy(async () => {
       throw new Error("expired");
     }),
   });
@@ -185,11 +185,11 @@ test("handleComponentInteraction reports buttons without an action", async () =>
   const guild = roleGuild();
   const withButtons = upsertTemplate(guild.id, "one", { buttons: [{ id: "b1", label: "Go", style: "primary", action: { type: "send_channel" } }] });
   const none = upsertTemplate(guild.id, "none", {});
-  for (const [id, button] of [[withButtons.id, "other"], [none.id, "b1"]] as const) {
+  await each([[withButtons.id, "other"], [none.id, "b1"]] as const, async ([id, button]) => {
     const it = component(guild, `tplbtn:${id}:${button}`);
     await handleComponentInteraction(it);
     assert.equal(replied(it), "❌ This component has no action configured.");
-  }
+  });
 });
 
 test("handleComponentInteraction resolves select menu options by the chosen value", async () => {
@@ -242,7 +242,7 @@ test("logModuleEvent builds an embed with colour, title and fields", async () =>
 
 test("logModuleEvent swallows delivery failures", async () => {
   const guild = roleGuild();
-  const out = addChannel(guild, makeChannel({ guildId: guild.id, send: mock.fn(async () => {
+  const out = addChannel(guild, makeChannel({ guildId: guild.id, send: spy(async () => {
     throw new Error("missing access");
   }) }));
   setLoggingChannel(guild.id, "kick", out.id, true);
@@ -290,10 +290,10 @@ test("evaluateRoleConnectionsForMember keeps going when a role change fails", as
   createRoleConnection({ guildId: guild.id, mainRoleId: first, logic: "AND", conditions: [{ roleId: trigger, has: false }], enabled: true });
   createRoleConnection({ guildId: guild.id, mainRoleId: second, logic: "AND", conditions: [{ roleId: trigger, has: true }], enabled: true });
   const member = makeMember({ guild, roles: [second] });
-  member.roles.add = mock.fn(async () => {
+  member.roles.add = spy(async () => {
     throw new Error("nope");
   });
-  member.roles.remove = mock.fn(async () => {
+  member.roles.remove = spy(async () => {
     throw new Error("nope");
   });
   await evaluateRoleConnectionsForMember(member);
@@ -352,7 +352,7 @@ test("sendWelcomeMessage sends direct messages for DM messages and messages with
   const member = makeMember({ guild });
   await sendWelcomeMessage(member, "join");
   assert.deepEqual(member.send.mock.calls.map((c: any) => c.arguments[0].content), ["dm", "nochannel"]);
-  member.send = mock.fn(async () => {
+  member.send = spy(async () => {
     throw new Error("closed");
   });
   await sendWelcomeMessage(member, "join");
@@ -373,8 +373,8 @@ test("sendWelcomeMessage deletes messages after their configured delay and toler
   const channel = addChannel(guild, makeChannel({ guildId: guild.id }));
   welcome(guild, "join", { channelId: channel.id, settings: { deleteAfterSeconds: 10 } });
   const deleted: any[] = [];
-  channel.send = mock.fn(async () => {
-    const msg = { delete: mock.fn(async () => { throw new Error("gone"); }) };
+  channel.send = spy(async () => {
+    const msg = { delete: spy(async () => { throw new Error("gone"); }) };
     deleted.push(msg);
     return msg;
   });
@@ -384,7 +384,7 @@ test("sendWelcomeMessage deletes messages after their configured delay and toler
     assert.equal(deleted[0].delete.mock.callCount(), 0);
     mock.timers.tick(10_000);
     assert.equal(deleted[0].delete.mock.callCount(), 1);
-    channel.send = mock.fn(async () => {
+    channel.send = spy(async () => {
       throw new Error("no access");
     });
     await sendWelcomeMessage(makeMember({ guild }), "join");
@@ -543,15 +543,15 @@ test("runJoinGuard posts flags to the dedicated log channel when configured and 
   const guild = roleGuild();
   const dedicated = addChannel(guild, makeChannel({ guildId: guild.id }));
   const voice = addChannel(guild, makeChannel({ guildId: guild.id, textBased: false }));
-  const broken = addChannel(guild, makeChannel({ guildId: guild.id, send: mock.fn(async () => { throw new Error("no access"); }) }));
+  const broken = addChannel(guild, makeChannel({ guildId: guild.id, send: spy(async () => { throw new Error("no access"); }) }));
   const member = makeMember({ guild, user: guardUser({ avatar: null }) });
   guard(guild, { blockDefaultAvatar: true, logChannelId: dedicated.id });
   await runJoinGuard(member);
   assert.match(dedicated.sent[0], /Join Guard flagged/);
-  for (const logChannelId of [voice.id, "gone", broken.id]) {
+  await each([voice.id, "gone", broken.id], async (logChannelId) => {
     guard(guild, { blockDefaultAvatar: true, logChannelId });
     assert.equal(await runJoinGuard(member), false);
-  }
+  });
   assert.equal(voice.sent.length, 0);
   assert.equal(broken.send.mock.callCount(), 1);
 });
@@ -565,7 +565,7 @@ test("runJoinGuard kicks flagged members when the bot can", async () => {
   const protectedMember = makeMember({ guild, user: guardUser({ avatar: null }), kickable: false });
   assert.equal(await runJoinGuard(protectedMember), true);
   assert.equal(protectedMember.kick.mock.callCount(), 0);
-  const failing = makeMember({ guild, user: guardUser({ avatar: null }), kick: mock.fn(async () => { throw new Error("hierarchy"); }) });
+  const failing = makeMember({ guild, user: guardUser({ avatar: null }), kick: spy(async () => { throw new Error("hierarchy"); }) });
   assert.equal(await runJoinGuard(failing), true);
 });
 
@@ -578,17 +578,17 @@ test("runJoinGuard bans flagged members when the bot can", async () => {
   const protectedMember = makeMember({ guild, user: guardUser({ avatar: null }), bannable: false });
   assert.equal(await runJoinGuard(protectedMember), true);
   assert.equal(protectedMember.ban.mock.callCount(), 0);
-  const failing = makeMember({ guild, user: guardUser({ avatar: null }), ban: mock.fn(async () => { throw new Error("hierarchy"); }) });
+  const failing = makeMember({ guild, user: guardUser({ avatar: null }), ban: spy(async () => { throw new Error("hierarchy"); }) });
   assert.equal(await runJoinGuard(failing), true);
 });
 
 test("runJoinGuard leaves the member alone for log-only and quarantine actions", async () => {
   const guild = roleGuild();
-  for (const action of ["log_only", "quarantine_role"]) {
+  await each(["log_only", "quarantine_role"], async (action) => {
     guard(guild, { blockDefaultAvatar: true, action });
     const member = makeMember({ guild, user: guardUser({ avatar: null }) });
     assert.equal(await runJoinGuard(member), false);
     assert.equal(member.kick.mock.callCount() + member.ban.mock.callCount(), 0);
-  }
+  });
 });
 

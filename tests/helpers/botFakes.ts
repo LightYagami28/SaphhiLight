@@ -1,6 +1,10 @@
 import { ChannelType, Collection, GuildMember, PermissionsBitField, Role, User } from "discord.js";
 import { mock } from "node:test";
 
+export function spy<R = undefined>(impl: (...args: any[]) => R = (() => undefined) as any) {
+  return mock.fn(impl);
+}
+
 // Hand-built stand-ins for discord.js objects. Only the surface the bot reads is modelled; every
 // mutating method is a node:test mock so tests can assert on what the bot asked Discord to do.
 
@@ -46,7 +50,7 @@ export function makeUser(o: any = {}): any {
     avatar: o.avatar === undefined ? "avatarhash" : o.avatar,
     flags: o.flags,
     displayAvatarURL: () => "https://cdn.example/avatar.png",
-    send: o.send ?? mock.fn(async (_payload: unknown) => ({})),
+    send: o.send ?? spy(async () => ({})),
   });
   return user;
 }
@@ -61,11 +65,11 @@ export function makeChannel(o: any = {}): any {
     type: o.type ?? ChannelType.GuildText,
     isTextBased: () => o.textBased ?? true,
     sent,
-    messages: { delete: o.deleteMessage ?? mock.fn(async (_id: string) => undefined) },
+    messages: { delete: o.deleteMessage ?? spy(async () => undefined) },
     send: o.send ??
-      mock.fn(async (payload: unknown) => {
+      spy(async (payload: unknown) => {
         sent.push(payload);
-        return { id: snow(), delete: mock.fn(async () => undefined), crosspost: mock.fn(async () => undefined) };
+        return { id: snow(), delete: spy(async () => undefined), crosspost: spy(async () => undefined) };
       }),
   };
   if (o.noGuild) delete channel.guildId;
@@ -97,8 +101,8 @@ export function makeGuild(o: any = {}): any {
         if (!m) throw new Error("Unknown Member");
         return m;
       },
-      ban: mock.fn(async (_id: string, _opts?: unknown) => undefined),
-      unban: mock.fn(async (_id: string, _reason?: string) => undefined),
+      ban: spy(async () => undefined),
+      unban: spy(async () => undefined),
     },
     channels: {
       cache: new Collection<string, any>(),
@@ -147,19 +151,19 @@ export function makeMember(o: any = {}): any {
     isCommunicationDisabled() {
       return this.timedOut;
     },
-    send: o.send ?? mock.fn(async (_p: unknown) => ({})),
-    kick: o.kick ?? mock.fn(async (_r?: string) => undefined),
-    ban: o.ban ?? mock.fn(async (_o?: unknown) => undefined),
-    timeout: o.timeout ?? mock.fn(async (_ms: number | null, _r?: string) => undefined),
+    send: o.send ?? spy(async () => ({})),
+    kick: o.kick ?? spy(async () => undefined),
+    ban: o.ban ?? spy(async () => undefined),
+    timeout: o.timeout ?? spy(async () => undefined),
   });
   define(member, { roles: {
     cache,
     get highest() {
       return [...cache.values()].reduce((a, b) => (b.position > a.position ? b : a), { id: "none", position: 0 });
     },
-    add: o.rolesAdd ?? mock.fn(async (rid: string) => void cache.set(rid, { id: rid, position: 0 })),
-    remove: o.rolesRemove ?? mock.fn(async (rid: string) => void cache.delete(rid)),
-    set: o.rolesSet ?? mock.fn(async (ids: string[]) => {
+    add: o.rolesAdd ?? spy(async (rid: string) => void cache.set(rid, { id: rid, position: 0 })),
+    remove: o.rolesRemove ?? spy(async (rid: string) => void cache.delete(rid)),
+    set: o.rolesSet ?? spy(async (ids: string[]) => {
       cache.clear();
       for (const rid of ids) cache.set(rid, { id: rid, position: 0 });
     }),
@@ -190,8 +194,8 @@ export function makeMessage(o: any = {}): any {
     url: "https://discord.com/channels/x/y/z",
     mentions: { users: new Collection<string, any>(), roles: new Collection<string, any>() },
     inGuild: () => o.inGuild ?? true,
-    reply: o.reply ?? mock.fn(async (_p: unknown) => ({})),
-    delete: o.delete ?? mock.fn(async () => undefined),
+    reply: o.reply ?? spy(async () => ({})),
+    delete: o.delete ?? spy(async () => undefined),
   };
   return msg;
 }
@@ -203,3 +207,8 @@ export function quiet(method: "log" | "warn" | "error") {
 
 /** Lets pending microtasks / zero-delay timers run. */
 export const flush = () => new Promise<void>((resolve) => setImmediate(resolve));
+
+/** Runs `fn` for each item strictly one after the other. */
+export function each<T>(items: readonly T[], fn: (item: T) => Promise<unknown>): Promise<unknown> {
+  return items.reduce<Promise<unknown>>((previous, item) => previous.then(() => fn(item)), Promise.resolve());
+}

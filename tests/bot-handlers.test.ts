@@ -142,7 +142,7 @@ test("loadEvents runs handlers with the client, logs failures and skips modules 
 // ---------- client ----------
 
 test("createAndStartClient logs in with the token and applies the guild ownership options", async () => {
-  const login = mock.method(BotClient.prototype, "login", async (_token?: string) => "ok");
+  const login = mock.method(BotClient.prototype, "login", async () => "ok");
   const plain = await createAndStartClient({ token: "t-main" });
   assert.equal(plain.isBranded, false);
   assert.equal(plain.brandedGuildIds, null);
@@ -163,7 +163,7 @@ test("createAndStartClient logs in with the token and applies the guild ownershi
 });
 
 test("registerSlashCommands registers the global commands when no guild is given", async () => {
-  const put = mock.method(REST.prototype, "put", async (_route: any, _opts: any) => []);
+  const put = mock.method(REST.prototype, "put", async () => []);
   await registerSlashCommands("tok", "client-1");
   assert.equal(put.mock.callCount(), 1);
   assert.equal(put.mock.calls[0].arguments[0], Routes.applicationCommands("client-1"));
@@ -173,7 +173,7 @@ test("registerSlashCommands registers the global commands when no guild is given
 });
 
 test("registerSlashCommands registers per guild, in order, when guild ids are given", async () => {
-  const put = mock.method(REST.prototype, "put", async (_route: any, _opts: any) => []);
+  const put = mock.method(REST.prototype, "put", async () => []);
   await registerSlashCommands("tok", "client-1", ["g1", "g2"]);
   assert.deepEqual(
     put.mock.calls.map((c) => c.arguments[0]),
