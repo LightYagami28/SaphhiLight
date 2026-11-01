@@ -28,7 +28,7 @@ const UNIT_MS: Record<string, number> = {
   years: 31_557_600_000,
 };
 
-const DURATION_RE = /(\d+(?:\.\d+)?)\s*([a-zA-Z]+)/g;
+const DURATION_RE = /(\d{1,15}(?:\.\d{1,15})?)\s{0,10}([a-zA-Z]{1,20})/g;
 
 /** Parses free-form durations like "1d2h30m" or "10 minutes" into milliseconds. Returns null if unparsable. */
 export function parseDuration(input: string): number | null {

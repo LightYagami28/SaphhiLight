@@ -23,11 +23,11 @@ async function create(interaction: Interaction): Promise<void> {
   await interaction.reply({ embeds: [successEmbed(`Custom command \`${created.name}\` created/reset. Use \`/customcommand addaction\` to give it behavior.`)] });
 }
 
-async function addActionDenial(interaction: Interaction, type: string, roleId: string | undefined): Promise<string | null> {
+function addActionDenial(interaction: Interaction, type: string, roleId: string | undefined): Promise<string | null> {
   const channel = interaction.options.getChannel("channel");
-  if (channel && (channel.guildId !== interaction.guildId || !channel.isTextBased())) return "Pick a text channel in this server.";
+  if (channel && (channel.guildId !== interaction.guildId || !channel.isTextBased())) return Promise.resolve("Pick a text channel in this server.");
   if (roleId && ROLE_ACTIONS.has(type)) return automatedRoleDenial(interaction.guild, roleId, interaction.member);
-  return null;
+  return Promise.resolve(null);
 }
 
 async function addAction(interaction: Interaction): Promise<void> {

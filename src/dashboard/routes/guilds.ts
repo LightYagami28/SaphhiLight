@@ -5,12 +5,11 @@ import { fetchManagedGuilds } from "@dashboard/auth";
 import { fetchGuildChannels, fetchGuildRoles, fetchGuildSummary } from "@dashboard/discordApi";
 import { MODULES } from "@dashboard/modules";
 import { generateCsrfToken } from "@dashboard/middleware/csrf";
-import { LOG_CATEGORIES } from "@shared/constants";
 import { getLoggingConfig } from "@database/repositories/logging";
 import { getGuildConfig } from "@database/repositories/guildConfig";
 import { getModSettings, listImmuneRoles } from "@database/repositories/moderation";
 import { getBrandingConfig } from "@database/repositories/branding";
-import { BRANDING_TIERS } from "@shared/constants";
+import { BRANDING_TIERS, LOG_CATEGORIES } from "@shared/constants";
 import { listAppealForms, listSubmissions } from "@database/repositories/appeals";
 import { listReactionRoleMessages } from "@database/repositories/reactionRoles";
 

@@ -28,7 +28,7 @@ document.addEventListener("DOMContentLoaded", function () {
             method: "PATCH",
             body: JSON.stringify({ enabled: item.enabled !== "Yes" }),
           });
-          load();
+          await load();
         });
         actionsTd.appendChild(toggleBtn);
       }
@@ -37,7 +37,7 @@ document.addEventListener("DOMContentLoaded", function () {
       deleteBtn.textContent = "Delete";
       deleteBtn.addEventListener("click", async function () {
         await apiFetch(baseUrl + "/" + item.id, { method: "DELETE" });
-        load();
+        await load();
       });
       actionsTd.appendChild(deleteBtn);
       tr.appendChild(actionsTd);
@@ -63,11 +63,11 @@ document.addEventListener("DOMContentLoaded", function () {
       await apiFetch(baseUrl, { method: "POST", body: JSON.stringify(body) });
       status.textContent = "Created.";
       e.target.reset();
-      load();
+      await load();
     } catch (err) {
       status.textContent = "Error: " + err.message;
     }
   });
 
-  load();
+  load().catch(function (err) { console.error(err); });
 });

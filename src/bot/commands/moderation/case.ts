@@ -66,7 +66,7 @@ async function note(interaction: Interaction): Promise<void> {
 
 async function unwarn(interaction: Interaction): Promise<void> {
   const number = interaction.options.getInteger("number", true);
-  const result = await unwarnCase(interaction.guild, number);
+  const result = unwarnCase(interaction.guild, number);
   if (!result.ok) return replyError(interaction, result.error!);
   await interaction.reply({ embeds: [successEmbed(`Case #${number} revoked.`)] });
 }

@@ -50,7 +50,7 @@ const command: SlashOnlyCommand = {
     if (status === "rejected") {
       const form = getAppealForm(submission.formId);
       const rejectCount = countRejectedSubmissions(guildId, submission.userId);
-      if (form && form.blockAfterRejectCount > 0 && rejectCount >= form.blockAfterRejectCount) {
+      if (form?.blockAfterRejectCount && rejectCount >= form.blockAfterRejectCount) {
         blockUser(guildId, submission.userId, "Exceeded rejected appeal limit");
       }
     }

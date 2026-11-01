@@ -1,4 +1,5 @@
 import { EmbedBuilder, Guild, GuildMember, User } from "discord.js";
+import { inSequence } from "@shared/async";
 import { PunishmentType } from "@shared/constants";
 import * as ModRepo from "@database/repositories/moderation";
 import { formatDurationMs } from "@shared/time";
@@ -95,7 +96,8 @@ export async function unmuteMember(guild: Guild, target: User, moderator: User, 
   if (active) ModRepo.updateCase(guild.id, active.caseNumber, { active: false });
   const settings = ModRepo.getModSettings(guild.id);
   if (settings.dmOnUnpunish) {
-    await dmUser(guild, target, successEmbed(`You have been unmuted in **${guild.name}**.${reason ? `\nReason: ${reason}` : ""}`));
+    const reasonLine = reason ? `\nReason: ${reason}` : "";
+    await dmUser(guild, target, successEmbed(`You have been unmuted in **${guild.name}**.${reasonLine}`));
   }
   return { ok: true, case: active };
 }
@@ -155,7 +157,7 @@ export async function unbanMember(guild: Guild, targetId: string, moderator: Use
   return { ok: true, case: active };
 }
 
-export async function unwarnCase(guild: Guild, caseNumber: number): Promise<PunishResult> {
+export function unwarnCase(guild: Guild, caseNumber: number): PunishResult {
   const existing = ModRepo.getCaseByNumber(guild.id, caseNumber);
   if (!existing || existing.type !== "warn") return { ok: false, error: "No matching warn case found." };
   const updated = ModRepo.updateCase(guild.id, caseNumber, { active: false })!;
@@ -164,9 +166,9 @@ export async function unwarnCase(guild: Guild, caseNumber: number): Promise<Puni
 
 /** Runs on an interval to lift expired timed mutes/bans (Discord timeouts self-expire, but bans need explicit unban). */
 export async function processExpiredPunishments(guild: Guild): Promise<void> {
-  for (const c of ModRepo.listActiveTimedCases("ban")) {
-    if (c.guildId !== guild.id) continue;
+  const expired = ModRepo.listActiveTimedCases("ban").filter((c) => c.guildId === guild.id);
+  await inSequence(expired, async (c) => {
     await guild.members.unban(c.userId, "Temporary ban expired").catch(() => null);
     ModRepo.updateCase(guild.id, c.caseNumber, { active: false });
-  }
+  });
 }

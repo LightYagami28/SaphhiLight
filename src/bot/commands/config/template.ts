@@ -1,4 +1,5 @@
 import { PermissionFlagsBits, SlashCommandBuilder, TextChannel } from "discord.js";
+import { randomBytes } from "node:crypto";
 import { SlashOnlyCommand } from "@bot/structures/command";
 import { upsertTemplate, getTemplate, deleteTemplate, listTemplates, CustomCommandActionType } from "@database/repositories/commands";
 import { buildTemplateMessage } from "@bot/modules/templates";
@@ -9,7 +10,7 @@ const ACTION_TYPES: CustomCommandActionType[] = ["send_channel", "dm_user", "tog
 const BUTTON_STYLES = ["Primary", "Secondary", "Success", "Danger"] as const;
 
 function randomId(): string {
-  return Math.random().toString(36).slice(2, 10);
+  return randomBytes(4).toString("hex");
 }
 
 type Interaction = Parameters<SlashOnlyCommand["execute"]>[0];

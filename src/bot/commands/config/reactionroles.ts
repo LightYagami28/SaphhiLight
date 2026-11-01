@@ -37,11 +37,8 @@ async function addToExisting(interaction: Interaction): Promise<void> {
 }
 
 async function firstRoleDenial(interaction: Interaction, roleIds: string[]): Promise<string | null> {
-  for (const roleId of roleIds) {
-    const denial = await automatedRoleDenial(interaction.guild, roleId, interaction.member);
-    if (denial) return denial;
-  }
-  return null;
+  const denials = await Promise.all(roleIds.map((roleId) => automatedRoleDenial(interaction.guild, roleId, interaction.member)));
+  return denials.find(Boolean) ?? null;
 }
 
 async function addEntry(interaction: Interaction): Promise<void> {
