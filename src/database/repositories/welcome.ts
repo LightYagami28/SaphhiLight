@@ -111,9 +111,6 @@ export function pickWeighted(messages: WelcomeMessage[]): WelcomeMessage | null 
   if (messages.length === 0) return null;
   const totalWeight = messages.reduce((sum, m) => sum + Math.max(1, m.weight), 0);
   let roll = randomInt(Math.ceil(totalWeight));
-  for (const message of messages) {
-    roll -= Math.max(1, message.weight);
-    if (roll <= 0) return message;
-  }
-  return messages.at(-1) ?? null;
+  // roll < ceil(totalWeight), so some message always brings it to <= 0 and find() always matches.
+  return messages.find((m) => (roll -= Math.max(1, m.weight)) <= 0)!;
 }

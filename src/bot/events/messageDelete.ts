@@ -1,6 +1,6 @@
-import { BotEvent } from "@bot/handlers/eventHandler";
 import { logModuleEvent } from "@bot/modules/logging/logger";
 import { isIgnored } from "@database/repositories/logging";
+import { BotEvent } from "@bot/handlers/eventHandler";
 
 const event: BotEvent<"messageDelete"> = {
   name: "messageDelete",

@@ -48,9 +48,9 @@ const command: SlashOnlyCommand = {
     resolveSubmission(id, status, interaction.user.id, reason);
 
     if (status === "rejected") {
-      const form = getAppealForm(submission.formId);
+      const form = getAppealForm(submission.formId)!; // submissions cascade-delete with their form
       const rejectCount = countRejectedSubmissions(guildId, submission.userId);
-      if (form?.blockAfterRejectCount && rejectCount >= form.blockAfterRejectCount) {
+      if (form.blockAfterRejectCount && rejectCount >= form.blockAfterRejectCount) {
         blockUser(guildId, submission.userId, "Exceeded rejected appeal limit");
       }
     }

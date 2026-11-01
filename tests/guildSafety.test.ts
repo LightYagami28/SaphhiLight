@@ -133,13 +133,13 @@ test("moderators cannot punish peers, superiors, themselves, or the owner", () =
 });
 
 test("case list is built without innerHTML", () => {
-  const src = readFileSync(new URL("../src/dashboard/public/js/moderation.js", import.meta.url), "utf8");
+  const src = readFileSync("src/dashboard/public/js/moderation.js", "utf8");
   assert.equal(src.includes("innerHTML"), false);
   assert.equal(src.includes("textContent"), true);
 });
 
 test("login regenerates the session before storing the user", () => {
-  const src = readFileSync(new URL("../src/dashboard/routes/auth.ts", import.meta.url), "utf8");
+  const src = readFileSync("src/dashboard/routes/auth.ts", "utf8");
   const regenerateAt = src.indexOf("session.regenerate");
   const userIdAt = src.indexOf("req.session.userId = userId");
   assert.ok(regenerateAt > 0);

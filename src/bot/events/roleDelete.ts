@@ -1,5 +1,5 @@
-import { BotEvent } from "@bot/handlers/eventHandler";
 import { logModuleEvent } from "@bot/modules/logging/logger";
+import { BotEvent } from "@bot/handlers/eventHandler";
 
 const event: BotEvent<"roleDelete"> = {
   name: "roleDelete",

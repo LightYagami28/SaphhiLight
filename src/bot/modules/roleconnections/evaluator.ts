@@ -1,7 +1,7 @@
-import { GuildMember } from "discord.js";
 import { listRoleConnections } from "@database/repositories/roleConnections";
 import { inSequence } from "@shared/async";
 import { addRoleIfAssignable, removeRoleIfAssignable } from "@bot/utils/roleAssignment";
+import { GuildMember } from "discord.js";
 
 function conditionMet(member: GuildMember, condition: { roleId: string; has: boolean }): boolean {
   const memberHasRole = member.roles.cache.has(condition.roleId);

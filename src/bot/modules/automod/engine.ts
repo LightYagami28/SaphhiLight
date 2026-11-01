@@ -1,10 +1,10 @@
-import { Message } from "discord.js";
 import { listAutomodRules } from "@database/repositories/automod";
 import { isRoleImmune, getModSettings } from "@database/repositories/moderation";
 import { firstMatch, inSequence } from "@shared/async";
 import { AutomodAction, AutomodRuleType } from "@shared/constants";
 import { warnMember, muteMember, kickMember, banMember } from "@bot/modules/moderation/caseManager";
 import { checkAiModeration, sensitivityThreshold } from "./aiModeration";
+import { Message } from "discord.js";
 
 const INVITE_RE = /(discord\.gg|discord(?:app)?\.com\/invite)\/[a-z0-9-]+/i;
 const LINK_RE = /https?:\/\/[^\s]+/i;

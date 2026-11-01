@@ -1,6 +1,6 @@
-import { GuildMember } from "discord.js";
 import { getJoinGuardConfig } from "@database/repositories/automod";
 import { logModuleEvent } from "@bot/modules/logging/logger";
+import { GuildMember } from "discord.js";
 
 const GENERATED_NAME_RE = /^[a-z]+\d{4,}$/i; // e.g. "user1234567" default Discord-generated usernames
 

@@ -1,6 +1,6 @@
-import { SimpleCommand } from "@bot/structures/command";
 import { infoEmbed } from "@bot/utils/embeds";
 import { getPrefixes } from "@database/repositories/guildConfig";
+import { SimpleCommand } from "@bot/structures/command";
 
 const command: SimpleCommand = {
   kind: "simple",

@@ -1,7 +1,7 @@
-import { ButtonInteraction, StringSelectMenuInteraction } from "discord.js";
 import { getTemplateById } from "@database/repositories/commands";
 import { executeAction } from "./actions";
 import { errorEmbed } from "@bot/utils/embeds";
+import { ButtonInteraction, StringSelectMenuInteraction } from "discord.js";
 
 /**
  * Routes button/select-menu interactions produced by Message Templates.

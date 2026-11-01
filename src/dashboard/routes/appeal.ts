@@ -1,5 +1,5 @@
 import { Router } from "express";
-import rateLimit from "express-rate-limit";
+import { rateLimit } from "express-rate-limit";
 import { getAppealForm, isUserBlocked, createSubmission } from "@database/repositories/appeals";
 import { listCases } from "@database/repositories/moderation";
 import { doubleCsrfProtection, generateCsrfToken } from "@dashboard/middleware/csrf";
