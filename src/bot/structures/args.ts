@@ -94,7 +94,7 @@ const ID_RE = /^\d{15,25}$/;
 const MENTION_RE = /^<(@!?|@&|#)(\d{15,25})>$/;
 
 function extractId(token: string): string | null {
-  const mention = token.match(MENTION_RE);
+  const mention = MENTION_RE.exec(token);
   if (mention) return mention[2];
   if (ID_RE.test(token)) return token;
   return null;
@@ -110,76 +110,72 @@ export interface ParseResult {
   values: ParsedArgs;
 }
 
+type TokenResult = { value: ParsedArgs[string] } | { error: string };
+
+async function parseEntityToken(spec: ArgSpec, token: string, guild: Guild): Promise<TokenResult> {
+  const id = extractId(token);
+  if (!id) return { error: `\`${spec.name}\` must be a ${spec.type} mention or ID.` };
+  const notFound = { error: `Could not find a ${spec.type === "user" ? "member" : spec.type} for \`${spec.name}\`.` };
+  if (spec.type === "user") {
+    const member = await guild.members.fetch(id).catch(() => null);
+    return member ? { value: member.user } : notFound;
+  }
+  if (spec.type === "role") {
+    const role = guild.roles.cache.get(id) ?? (await guild.roles.fetch(id).catch(() => null));
+    return role ? { value: role } : notFound;
+  }
+  const channel = guild.channels.cache.get(id) ?? (await guild.channels.fetch(id).catch(() => null));
+  return channel ? { value: channel } : notFound;
+}
+
+function parseToken(spec: ArgSpec, token: string, guild: Guild): TokenResult | Promise<TokenResult> {
+  switch (spec.type) {
+    case "integer": {
+      const n = Number.parseInt(token, 10);
+      return Number.isNaN(n) ? { error: `\`${spec.name}\` must be a whole number.` } : { value: n };
+    }
+    case "number": {
+      const n = Number(token);
+      return Number.isNaN(n) ? { error: `\`${spec.name}\` must be a number.` } : { value: n };
+    }
+    case "boolean":
+      return { value: ["true", "yes", "y", "1"].includes(token.toLowerCase()) };
+    case "user":
+    case "role":
+    case "channel":
+      return parseEntityToken(spec, token, guild);
+    default:
+      return { value: token };
+  }
+}
+
 /** Parses positional text-command tokens against an ArgSpec[] the same way the slash builder was generated from. */
-export async function parsePrefixArgs(message: Message, tokens: string[], args: ArgSpec[]): Promise<ParseResult> {
+export function parsePrefixArgs(message: Message, tokens: string[], args: ArgSpec[]): Promise<ParseResult> {
   const values: ParsedArgs = {};
   const guild = message.guild!;
-  let cursor = 0;
 
-  for (let i = 0; i < args.length; i++) {
+  const parseFrom = async (i: number, cursor: number): Promise<ParseResult> => {
+    if (i >= args.length) return { ok: true, values };
     const spec = args[i];
-    const isLast = i === args.length - 1;
     const remaining = tokens.slice(cursor);
 
     if (remaining.length === 0) {
       if (spec.required) return { ok: false, error: `Missing required argument: \`${spec.name}\``, values };
       values[spec.name] = null;
-      continue;
+      return parseFrom(i + 1, cursor);
     }
 
+    const isLast = i === args.length - 1;
     if (spec.type === "string-rest" || (isLast && spec.type === "string" && spec.required && args.length === cursor + 1)) {
       values[spec.name] = remaining.join(" ");
-      cursor = tokens.length;
-      continue;
+      return parseFrom(i + 1, tokens.length);
     }
 
-    const token = remaining[0];
-    cursor += 1;
+    const parsed = await parseToken(spec, remaining[0], guild);
+    if ("error" in parsed) return { ok: false, error: parsed.error, values };
+    values[spec.name] = parsed.value;
+    return parseFrom(i + 1, cursor + 1);
+  };
 
-    switch (spec.type) {
-      case "string":
-        values[spec.name] = token;
-        break;
-      case "integer": {
-        const n = parseInt(token, 10);
-        if (Number.isNaN(n)) return { ok: false, error: `\`${spec.name}\` must be a whole number.`, values };
-        values[spec.name] = n;
-        break;
-      }
-      case "number": {
-        const n = Number(token);
-        if (Number.isNaN(n)) return { ok: false, error: `\`${spec.name}\` must be a number.`, values };
-        values[spec.name] = n;
-        break;
-      }
-      case "boolean":
-        values[spec.name] = ["true", "yes", "y", "1"].includes(token.toLowerCase());
-        break;
-      case "user": {
-        const id = extractId(token);
-        if (!id) return { ok: false, error: `\`${spec.name}\` must be a user mention or ID.`, values };
-        const member = await guild.members.fetch(id).catch(() => null);
-        if (!member) return { ok: false, error: `Could not find a member for \`${spec.name}\`.`, values };
-        values[spec.name] = member.user;
-        break;
-      }
-      case "role": {
-        const id = extractId(token);
-        if (!id) return { ok: false, error: `\`${spec.name}\` must be a role mention or ID.`, values };
-        const role = guild.roles.cache.get(id) ?? (await guild.roles.fetch(id).catch(() => null));
-        if (!role) return { ok: false, error: `Could not find a role for \`${spec.name}\`.`, values };
-        values[spec.name] = role;
-        break;
-      }
-      case "channel": {
-        const id = extractId(token);
-        if (!id) return { ok: false, error: `\`${spec.name}\` must be a channel mention or ID.`, values };
-        const channel = guild.channels.cache.get(id) ?? (await guild.channels.fetch(id).catch(() => null));
-        if (!channel) return { ok: false, error: `Could not find a channel for \`${spec.name}\`.`, values };
-        values[spec.name] = channel;
-        break;
-      }
-    }
-  }
-  return { ok: true, values };
+  return parseFrom(0, 0);
 }

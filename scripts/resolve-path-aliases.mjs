@@ -12,11 +12,11 @@ const aliases = new Map([
 
 async function walk(directory) {
   const entries = await readdir(directory, { withFileTypes: true });
-  for (const entry of entries) {
+  await Promise.all(entries.map(async (entry) => {
     const path = join(directory, entry.name);
     if (entry.isDirectory()) await walk(path);
     else if (entry.isFile() && path.endsWith('.js')) await rewrite(path);
-  }
+  }));
 }
 
 async function rewrite(path) {

@@ -1,10 +1,7 @@
-import * as GuildRepo from "@database/repositories/guildConfig";
-import * as ModRepo from "@database/repositories/moderation";
 import * as AutomodRepo from "@database/repositories/automod";
 import * as JoinRoleRepo from "@database/repositories/joinRoles";
 import * as WelcomeRepo from "@database/repositories/welcome";
 import * as RoleConnRepo from "@database/repositories/roleConnections";
-import * as LoggingRepo from "@database/repositories/logging";
 import * as SocialRepo from "@database/repositories/social";
 import * as CommandsRepo from "@database/repositories/commands";
 import { LOG_CATEGORIES } from "@shared/constants";
@@ -43,6 +40,12 @@ function csvToArray(value: string | undefined): string[] {
     .filter(Boolean);
 }
 
+function automodRuleConfig(body: Record<string, any>): Record<string, unknown> {
+  if (body.type === "keyword") return { words: csvToArray(body.words) };
+  if (body.type === "ai") return { sensitivity: body.sensitivity || "medium" };
+  return { messageThreshold: Number(body.threshold ?? 5), mentionThreshold: Number(body.threshold ?? 5) };
+}
+
 export const MODULES: Record<string, ModuleDefinition> = {
   automod: {
     key: "automod",
@@ -71,12 +74,7 @@ export const MODULES: Record<string, ModuleDefinition> = {
     supportsToggle: true,
     list: (guildId) => AutomodRepo.listAutomodRules(guildId),
     create: (guildId, body) => {
-      const config =
-        body.type === "keyword"
-          ? { words: csvToArray(body.words) }
-          : body.type === "ai"
-            ? { sensitivity: body.sensitivity || "medium" }
-            : { messageThreshold: Number(body.threshold ?? 5), mentionThreshold: Number(body.threshold ?? 5) };
+      const config = automodRuleConfig(body);
       return AutomodRepo.createAutomodRule({
         guildId,
         name: body.name,

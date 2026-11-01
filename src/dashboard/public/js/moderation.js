@@ -50,5 +50,5 @@ document.addEventListener("DOMContentLoaded", function () {
     table.appendChild(thead);
     table.appendChild(tbody);
     container.appendChild(table);
-  });
+  }).catch(function (err) { console.error(err); });
 });

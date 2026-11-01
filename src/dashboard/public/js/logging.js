@@ -15,6 +15,7 @@ document.addEventListener("DOMContentLoaded", function () {
         });
         btn.textContent = "Saved";
       } catch (err) {
+        console.error(err);
         btn.textContent = "Error";
       }
       setTimeout(function () { btn.textContent = "Save"; }, 1500);
