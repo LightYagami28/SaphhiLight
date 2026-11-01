@@ -6,9 +6,9 @@ import { db, nextCaseNumber, parseJsonColumn } from "../src/database/db";
 import { env } from "../src/shared/env";
 
 test("db creates the migrated schema", () => {
-  const tables = (db.prepare("SELECT name FROM sqlite_master WHERE type='table'").all() as { name: string }[]).map((t) => t.name);
-  assert.ok(tables.includes("cases"));
-  assert.ok(tables.includes("dashboard_sessions"));
+  const tables = new Set((db.prepare("SELECT name FROM sqlite_master WHERE type='table'").all() as { name: string }[]).map((t) => t.name));
+  assert.ok(tables.has("cases"));
+  assert.ok(tables.has("dashboard_sessions"));
 });
 
 test("nextCaseNumber starts at 1 for a guild without cases", () => {
@@ -84,7 +84,7 @@ mock("node-cron", {
 });
 
 // tsc (CommonJS) keeps this import after the mocks above, so the module sees the fake Supabase/cron.
-import { runBackupNow, startBackupScheduler } from "../src/database/backupScheduler";
+import { runBackup, startBackupScheduler } from "../src/database/backupScheduler";
 
 function capture(level: "log" | "warn" | "error"): string[][] {
   const out: string[][] = [];
@@ -103,27 +103,27 @@ function reset(): void {
   process.env.ENCRYPTION_KEY = "enc-key";
 }
 
-test("runBackupNow skips and warns when Supabase is not configured", async () => {
+test("runBackup skips and warns when Supabase is not configured", async () => {
   reset();
   env.supabaseUrl = "";
   const warns = capture("warn");
-  await runBackupNow();
+  await runBackup();
   assert.equal(calls.length, 0);
   assert.match(warns[0][0], /skipping scheduled backup/);
 });
 
-test("runBackupNow skips when only the secret key is missing", async () => {
+test("runBackup skips when only the secret key is missing", async () => {
   reset();
   env.supabaseSecretKey = "";
   capture("warn");
-  await runBackupNow();
+  await runBackup();
   assert.equal(calls.length, 0);
 });
 
-test("runBackupNow uploads an encrypted copy of the database and logs it", async () => {
+test("runBackup uploads an encrypted copy of the database and logs it", async () => {
   reset();
   const logs = capture("log");
-  await runBackupNow();
+  await runBackup();
   const upload = calls.find((c) => c.name === "upload")!;
   assert.equal(upload.args[0], env.supabaseBackupBucket);
   assert.match(upload.args[1] as string, /^sqlite\/.+\.sqlite\.enc$/);
@@ -137,41 +137,41 @@ test("runBackupNow uploads an encrypted copy of the database and logs it", async
   assert.match(logs[0][0], /uploaded sqlite\//);
 });
 
-test("runBackupNow throws when ENCRYPTION_KEY is missing", async () => {
+test("runBackup throws when ENCRYPTION_KEY is missing", async () => {
   reset();
   delete process.env.ENCRYPTION_KEY;
-  await assert.rejects(runBackupNow(), /ENCRYPTION_KEY is not set/);
+  await assert.rejects(runBackup(), /ENCRYPTION_KEY is not set/);
   assert.ok(!calls.some((c) => c.name === "upload"));
 });
 
-test("runBackupNow logs the error and does not prune when the upload fails", async () => {
+test("runBackup logs the error and does not prune when the upload fails", async () => {
   reset();
   state.uploadError = { message: "boom" };
   const errs = capture("error");
-  await runBackupNow();
+  await runBackup();
   assert.deepEqual(errs[0], ["[backup] upload failed:", "boom"]);
   assert.ok(!calls.some((c) => c.name === "list"));
 });
 
-test("runBackupNow stops quietly when listing old backups returns an error", async () => {
+test("runBackup stops quietly when listing old backups returns an error", async () => {
   reset();
   state.list = { data: null, error: { message: "x" } };
   capture("log");
-  await runBackupNow();
+  await runBackup();
   assert.ok(calls.some((c) => c.name === "list"));
   assert.ok(!calls.some((c) => c.name === "remove"));
 });
 
-test("runBackupNow stops quietly when listing returns no data and no error", async () => {
+test("runBackup stops quietly when listing returns no data and no error", async () => {
   reset();
   state.list = { data: null, error: null };
   capture("log");
-  await runBackupNow();
+  await runBackup();
   assert.ok(calls.some((c) => c.name === "list"));
   assert.ok(!calls.some((c) => c.name === "remove"));
 });
 
-test("runBackupNow removes only backups older than the retention window", async () => {
+test("runBackup removes only backups older than the retention window", async () => {
   reset();
   const old = new Date(Date.now() - (env.backupRetentionDays + 1) * 86_400_000).toISOString();
   const fresh = new Date().toISOString();
@@ -184,17 +184,17 @@ test("runBackupNow removes only backups older than the retention window", async 
     error: null,
   };
   const logs = capture("log");
-  await runBackupNow();
+  await runBackup();
   const remove = calls.find((c) => c.name === "remove")!;
   assert.deepEqual(remove.args[1], ["sqlite/old.enc"]);
   assert.match(logs[1][0], /pruned 1 backup\(s\)/);
 });
 
-test("runBackupNow does not call remove when nothing is stale", async () => {
+test("runBackup does not call remove when nothing is stale", async () => {
   reset();
   state.list = { data: [{ name: "fresh.enc", created_at: new Date().toISOString() }], error: null };
   capture("log");
-  await runBackupNow();
+  await runBackup();
   assert.ok(calls.some((c) => c.name === "list"));
   assert.ok(!calls.some((c) => c.name === "remove"));
 });

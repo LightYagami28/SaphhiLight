@@ -16,7 +16,7 @@ import {
 import { createAutomodRule } from "../src/database/repositories/automod";
 import { addImmuneRole, createCase, getCaseByNumber, listCases, updateModSettings } from "../src/database/repositories/moderation";
 import { env } from "../src/shared/env";
-import { addChannel, makeChannel, makeGuild, makeMember, makeMessage, makeRole, makeUser, setMe, snow } from "./helpers/botFakes";
+import { addChannel, makeChannel, makeGuild, makeMember, makeMessage, makeRole, makeUser, setMe, snow, spy, each } from "./helpers/botFakes";
 
 const undici: any = require("undici");
 
@@ -179,8 +179,8 @@ test("unmuteMember copes with members that are not timed out, absent, without re
 test("kickMember DMs first, then kicks, when DMs are enabled", async () => {
   const w = world();
   const order: string[] = [];
-  w.target.user.send = mock.fn(async () => void order.push("dm"));
-  w.target.kick = mock.fn(async () => void order.push("kick"));
+  w.target.user.send = spy(async () => void order.push("dm"));
+  w.target.kick = spy(async () => void order.push("kick"));
   const res = await kickMember(w.guild, w.targetUser, w.mod, "rude");
   assert.equal(res.ok, true);
   assert.deepEqual(order, ["dm", "kick"]);
@@ -297,7 +297,7 @@ test("processExpiredPunishments lifts only this guild's expired temporary bans",
 
 test("processExpiredPunishments still closes the case when Discord refuses the unban", async () => {
   const w = world();
-  w.guild.members.unban = mock.fn(async () => {
+  w.guild.members.unban = spy(async () => {
     throw new Error("Unknown Ban");
   });
   const expired = createCase({ guildId: w.guild.id, type: "ban", userId: "tmp-9", moderatorId: "m", expiresAt: new Date(Date.now() - 3 * 24 * 3_600_000) });
@@ -395,10 +395,10 @@ test("scanMessage spam rules trigger on message bursts inside a ten second windo
 
   const d = chat({ content: "d1" });
   rule(d.guild.id, "spam", {});
-  for (let i = 0; i < 4; i++) {
+  await each([0, 1, 2, 3], async (i) => {
     d.say(`d${i}`);
     await scanMessage(d.message);
-  }
+  });
   assert.equal(deleted(d), false);
   d.say("d5");
   await scanMessage(d.message);
@@ -447,7 +447,7 @@ test("scanMessage advanced rules fire on repeated identical messages", async () 
 
   const defaults = chat({ content: "dup" });
   rule(defaults.guild.id, "advanced", {});
-  for (let i = 0; i < 4; i++) await scanMessage(defaults.message);
+  await each([0, 1, 2, 3], () => scanMessage(defaults.message));
   assert.equal(defaults.message.delete.mock.callCount(), 1);
 
   const empty = chat({ content: "" });
@@ -506,13 +506,13 @@ test("scanMessage respects role and channel filters of a rule", async () => {
     [{ includeChannels: ["elsewhere"] }, false],
     [{ includeChannels: ["__channel__"] }, true],
   ];
-  for (const [filters, expected] of cases) {
+  await each(cases, async ([filters, expected]) => {
     const c = chat({ content: "bad", roles: ["member-role"] });
     const resolved = Object.fromEntries(Object.entries(filters).map(([k, v]) => [k, (v as string[]).map((x) => (x === "__channel__" ? c.message.channelId : x))]));
     rule(c.guild.id, "keyword", { words: ["bad"] }, ["delete"], resolved);
     await scanMessage(c.message);
     assert.equal(deleted(c), expected, JSON.stringify(filters));
-  }
+  });
 });
 
 test("scanMessage applies only the first matching rule and skips disabled ones", async () => {
@@ -534,7 +534,7 @@ test("scanMessage takes no action when the author has no guild member", async ()
 
 test("scanMessage delete action tolerates a message that is already gone", async () => {
   const c = chat({ content: "bad" });
-  c.message.delete = mock.fn(async () => {
+  c.message.delete = spy(async () => {
     throw new Error("Unknown Message");
   });
   rule(c.guild.id, "keyword", { words: ["bad"] });
@@ -574,7 +574,7 @@ test("scanMessage message action asks the author to follow the rules and survive
   rule(c.guild.id, "keyword", { words: ["bad"] }, ["message"]);
   await scanMessage(c.message);
   assert.equal(c.channel.sent[0], `${c.message.author}, please follow the server rules.`);
-  c.message.channel.send = mock.fn(async () => {
+  c.message.channel.send = spy(async () => {
     throw new Error("missing perms");
   });
   await scanMessage(c.message);

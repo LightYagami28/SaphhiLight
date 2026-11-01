@@ -12,7 +12,7 @@ import { hasModuleAccess, isOwner, isServerManager } from "../src/bot/utils/perm
 import { addRoleIfAssignable, automatedRoleDenial, removeRoleIfAssignable } from "../src/bot/utils/roleAssignment";
 import { updateGuildConfig } from "../src/database/repositories/guildConfig";
 import { env } from "../src/shared/env";
-import { makeChannel, makeGuild, makeMember, makeRole, quiet, setMe } from "./helpers/botFakes";
+import { makeChannel, makeGuild, makeMember, makeRole, quiet, setMe, spy, each } from "./helpers/botFakes";
 
 const SNOW = "123456789012345678";
 const SNOW2 = "223456789012345678";
@@ -234,9 +234,9 @@ function slashInteraction(over: any = {}) {
     user: "usr",
     deferred: false,
     replied: false,
-    reply: mock.fn(async (_p: unknown) => undefined),
-    followUp: mock.fn(async (_p: unknown) => "followed"),
-    fetchReply: mock.fn(async () => "fetched"),
+    reply: spy(async () => undefined),
+    followUp: spy(async () => "followed"),
+    fetchReply: spy(async () => "fetched"),
     ...over,
     options,
   };
@@ -281,12 +281,12 @@ test("SlashContext.reply replies first, fetches the reply and swallows fetch fai
 });
 
 test("SlashContext.reply uses followUp once the interaction was replied or deferred", async () => {
-  for (const state of [{ replied: true }, { deferred: true }]) {
+  await each([{ replied: true }, { deferred: true }], async (state) => {
     const it = slashInteraction(state);
     assert.equal(await new SlashContext(it as any).reply("again"), "followed");
     assert.deepEqual(it.followUp.mock.calls[0].arguments[0], { content: "again" });
     assert.equal(it.reply.mock.callCount(), 0);
-  }
+  });
 });
 
 test("PrefixContext exposes message identity and typed value getters", () => {
@@ -294,7 +294,7 @@ test("PrefixContext exposes message identity and typed value getters", () => {
   const member = makeMember({ guild });
   const role = makeRole();
   const channel = makeChannel();
-  const message = { client: "cl", guild, channel, member, author: member.user, reply: mock.fn(async (_p: unknown) => "sent") };
+  const message = { client: "cl", guild, channel, member, author: member.user, reply: spy(async () => "sent") };
   const ctx = new PrefixContext(message as any, {
     s: "text",
     i: 7.9,
@@ -319,7 +319,7 @@ test("PrefixContext getters return null for missing or mistyped values", () => {
 });
 
 test("PrefixContext.reply strips ephemeral and never pings the replied user", async () => {
-  const reply = mock.fn(async (_p: unknown) => "sent");
+  const reply = spy(async () => "sent");
   const ctx = new PrefixContext({ reply } as any, {});
   assert.equal(await ctx.reply({ content: "a", ephemeral: true }), "sent");
   assert.deepEqual(reply.mock.calls[0].arguments[0], { content: "a", allowedMentions: { repliedUser: false } });

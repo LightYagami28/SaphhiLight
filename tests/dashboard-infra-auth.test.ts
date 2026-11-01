@@ -21,7 +21,7 @@ interface Seen {
 type Reply = { status: number; body?: unknown };
 
 const seen: Seen[] = [];
-let respond: (req: Seen) => Reply = () => ({ status: 500 });
+let respond: (req: Seen) => Reply = (req) => ({ status: req.method === "UNSET" ? 200 : 500 });
 
 const agent = new MockAgent();
 agent.disableNetConnect();

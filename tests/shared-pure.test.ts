@@ -34,7 +34,9 @@ test("inSequence runs the callbacks one at a time in order", async () => {
 
 test("inSequence resolves immediately for an empty list", async () => {
   let calls = 0;
-  await inSequence([], async () => void calls++);
+  await inSequence([], async () => {
+    calls++;
+  });
   assert.equal(calls, 0);
 });
 

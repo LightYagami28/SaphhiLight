@@ -32,7 +32,7 @@ import roleCreate from "../src/bot/events/roleCreate";
 import roleDelete from "../src/bot/events/roleDelete";
 import roleUpdate from "../src/bot/events/roleUpdate";
 import voiceStateUpdate from "../src/bot/events/voiceStateUpdate";
-import { addChannel, flush, makeChannel, makeGuild, makeMember, makeMessage, makeRole, makeUser, quiet, setMe, snow } from "./helpers/botFakes";
+import { addChannel, flush, makeChannel, makeGuild, makeMember, makeMessage, makeRole, makeUser, quiet, setMe, snow, spy, each } from "./helpers/botFakes";
 
 const clients: BotClient[] = [];
 after(() => {
@@ -240,7 +240,7 @@ test("messageUpdate logs content edits with truncated before and after text", as
 
 function readyClient(over: any = {}) {
   const client = makeClient();
-  const setPresence = mock.fn((_p: unknown) => undefined);
+  const setPresence = spy(() => undefined);
   Object.defineProperty(client, "user", { value: { tag: "Bot#0001", setPresence }, configurable: true });
   if (over.branded) {
     Object.defineProperty(client, "isBranded", { value: true });
@@ -311,7 +311,7 @@ test("guildMemberAdd applies the join roles that match the member kind", async (
   const log = quiet("log");
 
   const human = makeMember({ guild, id: "member-1", pending: true });
-  human.roles.add = mock.fn(async (rid: string) => {
+  human.roles.add = spy(async (rid: string) => {
     if (rid === brokenRole) throw new Error("cannot add");
   });
   await guildMemberAdd.execute(makeClient(), human);
@@ -547,7 +547,7 @@ function reactionFixture(opts: any = {}) {
   const extraRoleId = assignable(guild);
   const entry = addReactionRoleEntry(config.id, "🎉", roleId, opts.removeRoleIds ?? []);
   const member = makeMember({ guild, id: "reactor", roles: opts.memberRoles ?? [] });
-  const remove = mock.fn(async (_id: string) => {
+  const remove = spy(async () => {
     if (opts.removeFails) throw new Error("cannot remove reaction");
   });
   const reaction: any = {
@@ -635,7 +635,7 @@ test("messageReactionAdd removes the reaction when the role cannot be assigned",
   assert.equal(f.member.roles.add.mock.callCount(), 0);
 
   const g = reactionFixture();
-  g.member.roles.add = mock.fn(async () => {
+  g.member.roles.add = spy(async () => {
     throw new Error("discord says no");
   });
   await messageReactionAdd.execute(makeClient(), g.reaction, g.user as any, {} as any);
@@ -661,7 +661,7 @@ test("messageReactionAdd survives failures while removing the reaction or the re
 
   const swap = reactionFixture();
   addReactionRoleEntry(swap.config.id, "🔁", swap.roleId, [swap.extraRoleId]);
-  swap.member.roles.remove = mock.fn(async () => {
+  swap.member.roles.remove = spy(async () => {
     throw new Error("cannot remove role");
   });
   await messageReactionAdd.execute(makeClient(), { ...swap.reaction, emoji: { id: null, name: "🔁" } }, swap.user as any, {} as any);
@@ -678,7 +678,7 @@ test("messageReactionAdd in reversed mode takes the role away and drops the reac
   assert.equal(f.remove.mock.callCount(), 0);
 
   const g = reactionFixture({ mode: "reversed" });
-  g.member.roles.remove = mock.fn(async () => {
+  g.member.roles.remove = spy(async () => {
     throw new Error("nope");
   });
   await messageReactionAdd.execute(makeClient(), g.reaction, g.user as any, {} as any);
@@ -698,14 +698,14 @@ test("messageReactionRemove grants or revokes the role depending on the mode", a
 
 test("messageReactionRemove tolerates role failures and matches custom emoji by id", async () => {
   const f = reactionFixture();
-  f.member.roles.remove = mock.fn(async () => {
+  f.member.roles.remove = spy(async () => {
     throw new Error("nope");
   });
   await messageReactionRemove.execute(makeClient(), f.reaction, f.user as any, {} as any);
   assert.equal(f.member.roles.remove.mock.callCount(), 1);
 
   const r = reactionFixture({ mode: "reversed" });
-  r.member.roles.add = mock.fn(async () => {
+  r.member.roles.add = spy(async () => {
     throw new Error("nope");
   });
   await messageReactionRemove.execute(makeClient(), r.reaction, r.user as any, {} as any);
@@ -747,22 +747,23 @@ function slashInteraction(guild: any, over: any = {}): any {
     replied: over.replied ?? false,
     customId: over.customId,
     channel: makeChannel({ guildId: guild.id }),
-    reply: over.reply ?? mock.fn(async (_p: unknown) => undefined),
-    followUp: mock.fn(async (_p: unknown) => undefined),
-    deferUpdate: mock.fn(async () => undefined),
+    reply: over.reply ?? spy(async () => undefined),
+    followUp: spy(async () => undefined),
+    deferUpdate: spy(async () => undefined),
   };
 }
 
 function simpleCommand(over: any = {}) {
-  return { kind: "simple", name: "demo", description: "d", category: "x", execute: mock.fn(async (_ctx: unknown) => undefined), ...over } as any;
+  return { kind: "simple", name: "demo", description: "d", category: "x", execute: spy(async () => undefined), ...over } as any;
 }
 
 const replyText = (it: any): string => it.reply.mock.calls[0].arguments[0].embeds[0].data.description;
 
 async function runSlash(guild: any, command: any, over: any = {}, client?: BotClient) {
   const c = client ?? makeClient();
-  if (command) c.commands.set(command.kind === "slash" ? command.data.name : command.name, command);
-  const interaction = slashInteraction(guild, { commandName: command ? (command.kind === "slash" ? command.data.name : command.name) : "missing", ...over });
+  const name = command?.kind === "slash" ? command.data.name : (command?.name ?? "missing");
+  if (command) c.commands.set(name, command);
+  const interaction = slashInteraction(guild, { commandName: name, ...over });
   await interactionCreate.execute(c, interaction);
   return interaction;
 }
@@ -784,7 +785,7 @@ test("interactionCreate runs simple commands through a SlashContext and slash co
   await runSlash(guild, simple);
   assert.equal(simple.execute.mock.calls[0].arguments[0].isSlash, true);
 
-  const slash: any = { kind: "slash", data: { name: "rawcmd" }, category: "x", execute: mock.fn(async (_i: unknown) => undefined) };
+  const slash: any = { kind: "slash", data: { name: "rawcmd" }, category: "x", execute: spy(async () => undefined) };
   const it = await runSlash(guild, slash);
   assert.equal(slash.execute.mock.calls[0].arguments[0], it);
 });
@@ -812,7 +813,7 @@ test("interactionCreate enforces required permissions unless the member manages 
   await runSlash(guild, cmd, { member: makeMember({ guild, id: "banner", permissions: PermissionFlagsBits.BanMembers }) });
   assert.equal(cmd.execute.mock.callCount(), 2);
 
-  const slashOnly: any = { kind: "slash", data: { name: "slashy" }, category: "x", requiredPermissions: [PermissionFlagsBits.BanMembers], execute: mock.fn(async () => undefined) };
+  const slashOnly: any = { kind: "slash", data: { name: "slashy" }, category: "x", requiredPermissions: [PermissionFlagsBits.BanMembers], execute: spy(async () => undefined) };
   await runSlash(guild, slashOnly);
   assert.equal(slashOnly.execute.mock.callCount(), 1);
 });
@@ -854,11 +855,11 @@ test("interactionCreate answers command failures with an ephemeral error, replyi
   const fresh = await runSlash(guild, failing);
   assert.equal(fresh.reply.mock.calls[0].arguments[0].ephemeral, true);
   assert.equal(replyText(fresh), "❌ Something went wrong running that command.");
-  for (const state of [{ deferred: true }, { replied: true }]) {
+  await each([{ deferred: true }, { replied: true }], async (state) => {
     const it = await runSlash(guild, failing, state);
     assert.equal(it.reply.mock.callCount(), 0);
     assert.equal(it.followUp.mock.callCount(), 1);
-  }
+  });
   assert.equal(errors.mock.calls[0].arguments[0], "[command:demo]");
   errors.mock.restore();
 });
@@ -866,11 +867,11 @@ test("interactionCreate answers command failures with an ephemeral error, replyi
 test("interactionCreate routes button and select menu interactions to the component router", async () => {
   const guild = newGuild();
   const client = makeClient();
-  for (const kind of ["button", "select"]) {
+  await each(["button", "select"], async (kind) => {
     const it = slashInteraction(guild, { kind, customId: "other:1:2" });
     await interactionCreate.execute(client, it);
     assert.equal(it.reply.mock.callCount(), 0);
-  }
+  });
   const errors = quiet("error");
   const failing = slashInteraction(guild, {
     kind: "button",
@@ -917,9 +918,7 @@ test("messageCreate ignores bots, DMs, foreign guilds and messages without a com
   await send({ message: { ...s.message, author: makeUser({ bot: true }) } }, cmd, client);
   await send({ message: { ...s.message, inGuild: () => false } }, cmd, client);
   await send(s, cmd, foreignClient(s.guild));
-  for (const content of ["hello there", "s!", "s!   "]) {
-    await send({ message: { ...s.message, content } }, cmd, client);
-  }
+  await each(["hello there", "s!", "s!   "], (content) => send({ message: { ...s.message, content } }, cmd, client));
   assert.equal(cmd.execute.mock.callCount(), 0);
 });
 
@@ -991,10 +990,10 @@ test("messageCreate tells members lacking permissions, but lets managers and hol
   await send(s, cmd);
   assert.equal(repliedText(s.message), "❌ You do not have permission to use this command.");
   const guild = s.guild;
-  for (const [id, permissions] of [["m1", PermissionFlagsBits.Administrator], ["m2", PermissionFlagsBits.KickMembers]] as const) {
+  await each([["m1", PermissionFlagsBits.Administrator], ["m2", PermissionFlagsBits.KickMembers]] as const, async ([id, permissions]) => {
     const member = makeMember({ guild, id, permissions });
     await send({ message: { ...s.message, member, author: member.user } }, cmd);
-  }
+  });
   assert.equal(cmd.execute.mock.callCount(), 2);
 });
 
@@ -1010,7 +1009,7 @@ test("messageCreate silently honours disabled commands, role and channel restric
 
   const withRole = makeMember({ guild: s.guild, id: "r1", roles: ["allowed"] });
   const manager = makeMember({ guild: s.guild, id: "r2", permissions: PermissionFlagsBits.ManageGuild });
-  for (const member of [withRole, manager]) await send({ message: { ...s.message, member, author: member.user } }, cmd);
+  await each([withRole, manager], (member) => send({ message: { ...s.message, member, author: member.user } }, cmd));
   assert.equal(cmd.execute.mock.callCount(), 2);
 
   upsertDefaultCommandSettings(s.guild.id, "demo", { roleRestrict: [], channelRestrict: ["somewhere-else"] });
@@ -1064,7 +1063,7 @@ test("messageCreate runs custom commands and honours their restrictions and cool
 
 test("messageCreate treats slash-only registered commands as custom command lookups", async () => {
   const s = prefixSetup({ content: "s!slashy" });
-  const slash: any = { kind: "slash", data: { name: "slashy" }, category: "x", execute: mock.fn(async () => undefined) };
+  const slash: any = { kind: "slash", data: { name: "slashy" }, category: "x", execute: spy(async () => undefined) };
   const client = makeClient();
   client.commands.set("slashy", slash);
   upsertCustomCommand(s.guild.id, "slashy", { actions: [{ type: "send_channel", content: "custom wins" }] });
@@ -1082,7 +1081,7 @@ test("messageCreate deletes the invoking message of custom commands after the co
     assert.equal(s.message.delete.mock.callCount(), 0);
     mock.timers.tick(5_000);
     assert.equal(s.message.delete.mock.callCount(), 1);
-    s.message.delete = mock.fn(async () => {
+    s.message.delete = spy(async () => {
       throw new Error("already deleted");
     });
     await send(s);

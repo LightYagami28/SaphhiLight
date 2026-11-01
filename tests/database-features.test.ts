@@ -412,7 +412,7 @@ const sub = (guildId: string, over: Record<string, unknown> = {}) => ({
   externalId: "ext",
   displayName: "Name",
   channelId: "ch",
-  webhookUrl: "http://w",
+  webhookUrl: "https://w",
   messageTemplate: "tpl",
   pingRoleId: "pr",
   autoPublish: true,

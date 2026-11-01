@@ -48,11 +48,15 @@ test("requireAuth lets logged-in users through", () => {
 const authPath = require.resolve("../src/dashboard/auth");
 require("../src/dashboard/auth");
 const realAuth = require.cache[authPath]!.exports;
-let canManage: (userId: string, guildId: string) => Promise<boolean> = async () => true;
+let canManageResult: boolean | Error = true;
 const asked: [string, string][] = [];
 require.cache[authPath]!.exports = {
   ...realAuth,
-  userCanManageGuild: (u: string, g: string) => { asked.push([u, g]); return canManage(u, g); },
+  userCanManageGuild: (u: string, g: string) => {
+    asked.push([u, g]);
+    if (canManageResult instanceof Error) throw canManageResult;
+    return Promise.resolve(canManageResult);
+  },
 };
 const { requireGuildAccess } = require("../src/dashboard/middleware/requireGuildAccess") as typeof import("../src/dashboard/middleware/requireGuildAccess");
 
@@ -76,14 +80,14 @@ test("requireGuildAccess rejects a non-snowflake guild id with 400", async () =>
 });
 
 test("requireGuildAccess answers 403 when the user cannot manage the guild", async () => {
-  canManage = async () => false;
+  canManageResult = false;
   const { out, called } = await runGuardAccess("123456789012345678");
   assert.equal(out.status, 403);
   assert.equal(called, false);
 });
 
 test("requireGuildAccess calls next and checks the right user and guild when allowed", async () => {
-  canManage = async () => true;
+  canManageResult = true;
   asked.length = 0;
   const { out, called } = await runGuardAccess("123456789012345678");
   assert.equal(called, true);
@@ -92,7 +96,7 @@ test("requireGuildAccess calls next and checks the right user and guild when all
 });
 
 test("requireGuildAccess answers 500 and logs when Discord verification throws", async () => {
-  canManage = async () => { throw new Error("discord down"); };
+  canManageResult = new Error("discord down");
   const logged: unknown[][] = [];
   const orig = console.error;
   console.error = (...a: unknown[]) => { logged.push(a); };
@@ -172,14 +176,16 @@ test("csrf uses the __Host- cookie name in production", () => {
 
 type Call = { args: any[] };
 const checkoutCalls: Call[] = [];
-let checkoutImpl: (args: any) => Promise<{ url: string }> = async () => ({ url: "https://stripe.test/session" });
+let checkoutError: Error | null = null;
 
 const stripePath = require.resolve("stripe");
 require("stripe");
 require.cache[stripePath]!.exports = {
   __esModule: true,
   default: class FakeStripe {
-    checkout = { sessions: { create: (a: any) => { checkoutCalls.push({ args: [a] }); return checkoutImpl(a); } } };
+    checkout = { sessions: { create: (a: any) => { checkoutCalls.push({ args: [a] }); if (checkoutError) return Promise.reject(checkoutError);
+      return Promise.resolve({ url: "https://stripe.test/session" });
+    } } };
   },
 };
 
@@ -189,6 +195,7 @@ async function withBrandingApp<T>(stripeKey: string, fn: (url: string) => Promis
   const router = freshRequire<{ default: express.Router }>("../src/dashboard/routes/api/branding").default;
   env.stripeSecretKey = prevKey;
   const app = express();
+  app.disable("x-powered-by");
   app.use(express.json());
   app.use("/g/:guildId/branding", router);
   const server = app.listen(0);
@@ -260,7 +267,7 @@ test("branding checkout creates a subscription session and returns its url", asy
 
 test("branding checkout answers 500 and logs when Stripe fails", async () => {
   env.stripePriceIds.small.monthly = "price_123";
-  checkoutImpl = async () => { throw new Error("stripe down"); };
+  checkoutError = new Error("stripe down");
   const logged: unknown[][] = [];
   const orig = console.error;
   console.error = (...a: unknown[]) => { logged.push(a); };

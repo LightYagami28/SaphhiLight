@@ -14,7 +14,7 @@
     "start:dashboard": "node dist/dashboard/index.js",
     "deploy-commands": "tsx src/bot/deploy-commands.ts",
     "lint": "tsc --noEmit -p tsconfig.json",
-    "test": "node --import tsx --test tests/*.test.ts",
+    "test": "node scripts/coverage.mjs --no-coverage",
     "test:coverage": "node scripts/coverage.mjs"
   },
   "engines": {

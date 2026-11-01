@@ -66,7 +66,7 @@ express-rate-limit are security-critical and must not be reimplemented; undici i
 well-tested and not worth a custom replacement.
 
 ## Coverage
-Tests run with `npm run test:coverage` (Node test runner, lcov at `coverage/lcov.info`). Excluded
+Tests run with `npm run test:coverage` (tsc with source maps, then the Node test runner with native coverage; lcov at `coverage/lcov.info`). Excluded
 from coverage (`sonar.coverage.exclusions`): `src/bot/index.ts`, `src/bot/deploy-commands.ts` and
 `src/dashboard/index.ts` (process entry points that only wire modules already tested and start
 long-running servers) and `src/types/**` (type declarations, no runtime code).

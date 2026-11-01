@@ -162,12 +162,12 @@ test("createCase stores optional fields and ISO expiry", () => {
     moderatorId: "m",
     reason: "why",
     durationMs: 1000,
-    proof: "http://p",
+    proof: "https://p",
     expiresAt: exp,
   });
   assert.equal(c.reason, "why");
   assert.equal(c.durationMs, 1000);
-  assert.equal(c.proof, "http://p");
+  assert.equal(c.proof, "https://p");
   assert.equal(c.expiresAt, exp.toISOString());
 });
 
@@ -352,7 +352,7 @@ const form = (guildId: string, over: Record<string, unknown> = {}) => ({
   guildId,
   name: "Appeal",
   description: "desc",
-  iconUrl: "http://i",
+  iconUrl: "https://i",
   requiresPunishment: true,
   blockAfterRejectCount: 3,
   channelId: "ch",
