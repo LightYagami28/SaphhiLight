@@ -1,13 +1,13 @@
 import { Message } from "discord.js";
 import { listAutomodRules } from "@database/repositories/automod";
-import { isRoleImmune } from "@database/repositories/moderation";
+import { isRoleImmune, getModSettings } from "@database/repositories/moderation";
+import { firstMatch, inSequence } from "@shared/async";
 import { AutomodAction, AutomodRuleType } from "@shared/constants";
 import { warnMember, muteMember, kickMember, banMember } from "@bot/modules/moderation/caseManager";
-import { getModSettings } from "@database/repositories/moderation";
 import { checkAiModeration, sensitivityThreshold } from "./aiModeration";
 
 const INVITE_RE = /(discord\.gg|discord(?:app)?\.com\/invite)\/[a-z0-9-]+/i;
-const LINK_RE = /https?:\/\/[^\s]+/gi;
+const LINK_RE = /https?:\/\/[^\s]+/i;
 
 interface RecentMessageEntry {
   timestamps: number[];
@@ -36,50 +36,53 @@ function trackMessage(guildId: string, userId: string, content: string): RecentM
   return entry;
 }
 
-async function applyActions(message: Message<true>, actions: AutomodAction[], ruleName: string): Promise<void> {
-  const guild = message.guild;
-  const member = message.member;
-  if (!member) return;
-  const bot = guild.members.me!.user;
-
-  for (const action of actions) {
-    switch (action) {
-      case "delete":
-        await message.delete().catch(() => null);
-        break;
-      case "warn":
-        await warnMember(guild, message.author, bot, `Auto-moderation: ${ruleName}`);
-        break;
-      case "mute":
-        await muteMember(guild, message.author, bot, 10 * 60 * 1000, `Auto-moderation: ${ruleName}`);
-        break;
-      case "kick":
-        await kickMember(guild, message.author, bot, `Auto-moderation: ${ruleName}`);
-        break;
-      case "ban":
-        await banMember(guild, message.author, bot, `Auto-moderation: ${ruleName}`);
-        break;
-      case "report": {
-        const settings = getModSettings(guild.id);
-        if (settings.reportChannelId) {
-          const channel = await guild.channels.fetch(settings.reportChannelId).catch(() => null);
-          if (channel?.isTextBased()) {
-            await channel.send(`⚠️ Auto-moderation triggered by <@${message.author.id}> (\`${ruleName}\`) in <#${message.channelId}>.`);
-          }
-        }
-        break;
-      }
-      case "message":
-        await message.channel.send(`${message.author}, please follow the server rules.`).catch(() => null);
-        break;
-    }
+async function reportAction(message: Message<true>, ruleName: string): Promise<void> {
+  const settings = getModSettings(message.guild.id);
+  if (!settings.reportChannelId) return;
+  const channel = await message.guild.channels.fetch(settings.reportChannelId).catch(() => null);
+  if (channel?.isTextBased()) {
+    await channel.send(`⚠️ Auto-moderation triggered by <@${message.author.id}> (\`${ruleName}\`) in <#${message.channelId}>.`);
   }
 }
 
+async function applyAction(action: AutomodAction, message: Message<true>, ruleName: string): Promise<void> {
+  const guild = message.guild;
+  const bot = guild.members.me!.user;
+  const reason = `Auto-moderation: ${ruleName}`;
+  switch (action) {
+    case "delete":
+      await message.delete().catch(() => null);
+      break;
+    case "warn":
+      await warnMember(guild, message.author, bot, reason);
+      break;
+    case "mute":
+      await muteMember(guild, message.author, bot, 10 * 60 * 1000, reason);
+      break;
+    case "kick":
+      await kickMember(guild, message.author, bot, reason);
+      break;
+    case "ban":
+      await banMember(guild, message.author, bot, reason);
+      break;
+    case "report":
+      await reportAction(message, ruleName);
+      break;
+    case "message":
+      await message.channel.send(`${message.author}, please follow the server rules.`).catch(() => null);
+      break;
+  }
+}
+
+async function applyActions(message: Message<true>, actions: AutomodAction[], ruleName: string): Promise<void> {
+  if (!message.member) return;
+  await inSequence(actions, (action) => applyAction(action, message, ruleName));
+}
+
 function ruleApplies(rule: { includeRoles: string[]; excludeRoles: string[]; includeChannels: string[]; excludeChannels: string[] }, message: Message<true>): boolean {
-  const roleIds = [...(message.member?.roles.cache.keys() ?? [])];
-  if (rule.excludeRoles.some((r) => roleIds.includes(r))) return false;
-  if (rule.includeRoles.length && !rule.includeRoles.some((r) => roleIds.includes(r))) return false;
+  const roleIds = new Set(message.member?.roles.cache.keys() ?? []);
+  if (rule.excludeRoles.some((r) => roleIds.has(r))) return false;
+  if (rule.includeRoles.length && !rule.includeRoles.some((r) => roleIds.has(r))) return false;
   if (rule.excludeChannels.includes(message.channelId)) return false;
   if (rule.includeChannels.length && !rule.includeChannels.includes(message.channelId)) return false;
   return true;
@@ -97,6 +100,36 @@ function checkKeyword(config: Record<string, unknown>, content: string): boolean
   });
 }
 
+type Rule = ReturnType<typeof listAutomodRules>[number];
+
+async function isTriggered(rule: Rule, message: Message<true>, entry: RecentMessageEntry): Promise<boolean> {
+  const config = rule.config;
+  switch (rule.type as AutomodRuleType) {
+    case "keyword":
+      return checkKeyword(config, message.content);
+    case "invite_link":
+      return INVITE_RE.test(message.content);
+    case "link":
+      return LINK_RE.test(message.content);
+    case "spam":
+      return entry.timestamps.length >= Number(config.messageThreshold ?? 5);
+    case "mention_spam":
+      return message.mentions.users.size + message.mentions.roles.size >= Number(config.mentionThreshold ?? 5);
+    case "advanced": {
+      const operator = (config.operator as string) ?? "=";
+      const threshold = Number(config.repeatThreshold ?? 3);
+      return operator === ">=" ? entry.repeatCount >= threshold : entry.repeatCount === threshold;
+    }
+    case "ai": {
+      const sensitivity = (config.sensitivity as "low" | "medium" | "high") ?? "medium";
+      const result = await checkAiModeration(message.content);
+      return result.flagged && result.maxScore >= sensitivityThreshold(sensitivity);
+    }
+    default:
+      return false;
+  }
+}
+
 export async function scanMessage(message: Message<true>): Promise<void> {
   if (message.author.bot) return;
   if (isRoleImmune(message.guildId, [...(message.member?.roles.cache.keys() ?? [])], "global")) return;
@@ -104,47 +137,6 @@ export async function scanMessage(message: Message<true>): Promise<void> {
   const rules = listAutomodRules(message.guildId, true);
   const entry = trackMessage(message.guildId, message.author.id, message.content);
 
-  for (const rule of rules) {
-    if (!ruleApplies(rule, message)) continue;
-
-    let triggered = false;
-    switch (rule.type as AutomodRuleType) {
-      case "keyword":
-        triggered = checkKeyword(rule.config, message.content);
-        break;
-      case "invite_link":
-        triggered = INVITE_RE.test(message.content);
-        break;
-      case "link":
-        triggered = LINK_RE.test(message.content);
-        break;
-      case "spam": {
-        const threshold = Number(rule.config.messageThreshold ?? 5);
-        triggered = entry.timestamps.length >= threshold;
-        break;
-      }
-      case "mention_spam": {
-        const threshold = Number(rule.config.mentionThreshold ?? 5);
-        triggered = message.mentions.users.size + message.mentions.roles.size >= threshold;
-        break;
-      }
-      case "advanced": {
-        const operator = (rule.config.operator as string) ?? "=";
-        const threshold = Number(rule.config.repeatThreshold ?? 3);
-        triggered = operator === ">=" ? entry.repeatCount >= threshold : entry.repeatCount === threshold;
-        break;
-      }
-      case "ai": {
-        const sensitivity = (rule.config.sensitivity as "low" | "medium" | "high") ?? "medium";
-        const result = await checkAiModeration(message.content);
-        triggered = result.flagged && result.maxScore >= sensitivityThreshold(sensitivity);
-        break;
-      }
-    }
-
-    if (triggered) {
-      await applyActions(message, rule.actions, rule.name);
-      return;
-    }
-  }
+  const hit = await firstMatch(rules, (rule) => ruleApplies(rule, message) && isTriggered(rule, message, entry));
+  if (hit) await applyActions(message, hit.actions, hit.name);
 }

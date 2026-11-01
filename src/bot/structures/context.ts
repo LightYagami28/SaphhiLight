@@ -117,7 +117,7 @@ export class PrefixContext implements CommandContext {
     return this.message.author;
   }
 
-  async reply(payload: ReplyPayload): Promise<Message | null> {
+  reply(payload: ReplyPayload): Promise<Message | null> {
     const normalized = typeof payload === "string" ? { content: payload } : payload;
     const { ephemeral: _ephemeral, ...rest } = normalized as any;
     return this.message.reply({ ...rest, allowedMentions: { repliedUser: false } });

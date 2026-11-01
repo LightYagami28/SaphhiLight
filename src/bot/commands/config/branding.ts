@@ -77,7 +77,6 @@ const command: SlashOnlyCommand = {
         client.user?.setPresence({ activities: [{ name: statusText, type: ActivityType.Custom }] });
       }
       await interaction.reply({ embeds: [successEmbed("Identity updated.")], ephemeral: true });
-      return;
     }
   },
 };

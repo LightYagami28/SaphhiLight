@@ -10,6 +10,86 @@ import {
 import { successEmbed, infoEmbed, errorEmbed } from "@bot/utils/embeds";
 import { automatedRoleDenial } from "@bot/utils/roleAssignment";
 
+type Interaction = Parameters<SlashOnlyCommand["execute"]>[0];
+type Mode = "normal" | "reversed";
+
+async function create(interaction: Interaction): Promise<void> {
+  const o = interaction.options;
+  const channel = o.getChannel("channel", true) as TextChannel;
+  const mode = (o.getString("mode") ?? "normal") as Mode;
+  const message = await channel.send({ content: o.getString("text", true) });
+  const created = createReactionRoleMessage({ guildId: interaction.guildId, messageId: message.id, channelId: channel.id, mode, maxRolesPerUser: o.getInteger("maxroles") ?? null });
+  await interaction.reply({ embeds: [successEmbed(`Reaction-role message created (config ID \`${created.id}\`, message ID \`${message.id}\`). Use \`/reactionroles addentry\` next.`)] });
+}
+
+async function addToExisting(interaction: Interaction): Promise<void> {
+  const o = interaction.options;
+  const channel = o.getChannel("channel", true) as TextChannel;
+  const messageId = o.getString("messageid", true);
+  const mode = (o.getString("mode") ?? "normal") as Mode;
+  const message = await channel.messages.fetch(messageId).catch(() => null);
+  if (!message) {
+    await interaction.reply({ embeds: [errorEmbed("Message not found in that channel.")], ephemeral: true });
+    return;
+  }
+  const created = createReactionRoleMessage({ guildId: interaction.guildId, messageId, channelId: channel.id, mode });
+  await interaction.reply({ embeds: [successEmbed(`Message registered (config ID \`${created.id}\`). Use \`/reactionroles addentry\` next.`)] });
+}
+
+async function firstRoleDenial(interaction: Interaction, roleIds: string[]): Promise<string | null> {
+  for (const roleId of roleIds) {
+    const denial = await automatedRoleDenial(interaction.guild, roleId, interaction.member);
+    if (denial) return denial;
+  }
+  return null;
+}
+
+async function addEntry(interaction: Interaction): Promise<void> {
+  const o = interaction.options;
+  const messageId = o.getString("messageid", true);
+  const emoji = o.getString("emoji", true);
+  const role = o.getRole("role", true);
+  const removeRole = o.getRole("removerole");
+
+  const config = getReactionRoleMessage(messageId);
+  if (config?.guildId !== interaction.guildId) {
+    await interaction.reply({ embeds: [errorEmbed("No reaction-role config found for that message ID.")], ephemeral: true });
+    return;
+  }
+  const denial = await firstRoleDenial(interaction, removeRole ? [role.id, removeRole.id] : [role.id]);
+  if (denial) {
+    await interaction.reply({ embeds: [errorEmbed(denial)], ephemeral: true });
+    return;
+  }
+
+  addReactionRoleEntry(config.id, emoji, role.id, removeRole ? [removeRole.id] : []);
+
+  const channel = await interaction.guild.channels.fetch(config.channelId).catch(() => null);
+  const message = channel?.isTextBased() ? await channel.messages.fetch(messageId).catch(() => null) : null;
+  await message?.react(emoji).catch(() => null);
+
+  await interaction.reply({ embeds: [successEmbed(`Entry added: ${emoji} → ${role}`)] });
+}
+
+async function list(interaction: Interaction): Promise<void> {
+  const messages = listReactionRoleMessages(interaction.guildId);
+  const lines = messages.map((m) => `\`#${m.id}\` <#${m.channelId}> (${m.mode}) - ${m.entries.length} entries`);
+  await interaction.reply({ embeds: [infoEmbed(lines.length ? lines.join("\n") : "No reaction-role messages configured.")] });
+}
+
+async function remove(interaction: Interaction): Promise<void> {
+  const ok = deleteReactionRoleMessage(interaction.guildId, interaction.options.getInteger("id", true));
+  await interaction.reply({ embeds: [ok ? successEmbed("Deleted.") : errorEmbed("Not found.")] });
+}
+
+const handlers: Record<string, (interaction: Interaction) => Promise<void>> = {
+  create,
+  addtoexisting: addToExisting,
+  addentry: addEntry,
+  list,
+  delete: remove,
+};
+
 const command: SlashOnlyCommand = {
   kind: "slash",
   category: "config",
@@ -46,73 +126,7 @@ const command: SlashOnlyCommand = {
     .addSubcommand((sub) => sub.setName("list").setDescription("List reaction-role messages"))
     .addSubcommand((sub) => sub.setName("delete").setDescription("Delete a reaction-role message config").addIntegerOption((o) => o.setName("id").setDescription("Config ID").setRequired(true))),
   async execute(interaction) {
-    const guildId = interaction.guildId;
-    const sub = interaction.options.getSubcommand();
-
-    if (sub === "create") {
-      const channel = interaction.options.getChannel("channel", true) as TextChannel;
-      const text = interaction.options.getString("text", true);
-      const mode = (interaction.options.getString("mode") ?? "normal") as "normal" | "reversed";
-      const maxRoles = interaction.options.getInteger("maxroles");
-
-      const message = await channel.send({ content: text });
-      const created = createReactionRoleMessage({ guildId, messageId: message.id, channelId: channel.id, mode, maxRolesPerUser: maxRoles ?? null });
-      await interaction.reply({ embeds: [successEmbed(`Reaction-role message created (config ID \`${created.id}\`, message ID \`${message.id}\`). Use \`/reactionroles addentry\` next.`)] });
-      return;
-    }
-
-    if (sub === "addtoexisting") {
-      const channel = interaction.options.getChannel("channel", true) as TextChannel;
-      const messageId = interaction.options.getString("messageid", true);
-      const mode = (interaction.options.getString("mode") ?? "normal") as "normal" | "reversed";
-      const message = await channel.messages.fetch(messageId).catch(() => null);
-      if (!message) return void interaction.reply({ embeds: [errorEmbed("Message not found in that channel.")], ephemeral: true });
-
-      const created = createReactionRoleMessage({ guildId, messageId, channelId: channel.id, mode });
-      await interaction.reply({ embeds: [successEmbed(`Message registered (config ID \`${created.id}\`). Use \`/reactionroles addentry\` next.`)] });
-      return;
-    }
-
-    if (sub === "addentry") {
-      const messageId = interaction.options.getString("messageid", true);
-      const emoji = interaction.options.getString("emoji", true);
-      const role = interaction.options.getRole("role", true);
-      const removeRole = interaction.options.getRole("removerole");
-
-      const config = getReactionRoleMessage(messageId);
-      if (!config) return void interaction.reply({ embeds: [errorEmbed("No reaction-role config found for that message ID.")], ephemeral: true });
-      if (config.guildId !== guildId) return void interaction.reply({ embeds: [errorEmbed("No reaction-role config found for that message ID.")], ephemeral: true });
-
-      const denial = await automatedRoleDenial(interaction.guild, role.id, interaction.member);
-      if (denial) return void interaction.reply({ embeds: [errorEmbed(denial)], ephemeral: true });
-      if (removeRole) {
-        const removeDenial = await automatedRoleDenial(interaction.guild, removeRole.id, interaction.member);
-        if (removeDenial) return void interaction.reply({ embeds: [errorEmbed(removeDenial)], ephemeral: true });
-      }
-
-      addReactionRoleEntry(config.id, emoji, role.id, removeRole ? [removeRole.id] : []);
-
-      const channel = await interaction.guild.channels.fetch(config.channelId).catch(() => null);
-      const message = channel?.isTextBased() ? await channel.messages.fetch(messageId).catch(() => null) : null;
-      await message?.react(emoji).catch(() => null);
-
-      await interaction.reply({ embeds: [successEmbed(`Entry added: ${emoji} → ${role}`)] });
-      return;
-    }
-
-    if (sub === "list") {
-      const messages = listReactionRoleMessages(guildId);
-      if (!messages.length) return void interaction.reply({ embeds: [infoEmbed("No reaction-role messages configured.")] });
-      const lines = messages.map((m) => `\`#${m.id}\` <#${m.channelId}> (${m.mode}) - ${m.entries.length} entries`);
-      await interaction.reply({ embeds: [infoEmbed(lines.join("\n"))] });
-      return;
-    }
-
-    if (sub === "delete") {
-      const ok = deleteReactionRoleMessage(guildId, interaction.options.getInteger("id", true));
-      await interaction.reply({ embeds: [ok ? successEmbed("Deleted.") : errorEmbed("Not found.")] });
-      return;
-    }
+    await handlers[interaction.options.getSubcommand()]?.(interaction);
   },
 };
 
