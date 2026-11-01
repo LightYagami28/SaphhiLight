@@ -22,3 +22,8 @@ test("youtube feed is parsed into entries", () => {
   assert.equal(e[1].channelTitle, "Chan & Co");
   assert.deepEqual(parseYoutubeFeed("<html/>"), []);
 });
+
+test("youtube feed decodes numeric hex entities", () => {
+  const e = parseYoutubeFeed(`<entry><yt:videoId>x</yt:videoId><title>a&#x41;b</title></entry>`);
+  assert.equal(e[0].title, "aAb");
+});
