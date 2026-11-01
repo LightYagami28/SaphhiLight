@@ -1,6 +1,8 @@
-import { NextFunction, Request, Response } from "express";
-
-export function requireAuth(req: Request, res: Response, next: NextFunction): void {
+export function requireAuth(
+  req: import("express").Request,
+  res: import("express").Response,
+  next: import("express").NextFunction,
+): void {
   if (!req.session.userId) {
     res.redirect("/auth/discord");
     return;

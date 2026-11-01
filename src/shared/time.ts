@@ -28,7 +28,7 @@ const UNIT_MS: Record<string, number> = {
   years: 31_557_600_000,
 };
 
-const DURATION_RE = /(\d+(?:\.\d+)?)\s*([a-zA-Z]+)/g;
+const DURATION_RE = /(\d{1,15}(?:\.\d{1,15})?)\s{0,10}([a-zA-Z]{1,20})/g;
 
 /** Parses free-form durations like "1d2h30m" or "10 minutes" into milliseconds. Returns null if unparsable. */
 export function parseDuration(input: string): number | null {
@@ -41,7 +41,7 @@ export function parseDuration(input: string): number | null {
   for (const match of trimmed.matchAll(DURATION_RE)) {
     const amount = Number(match[1]);
     const unit = UNIT_MS[match[2]];
-    if (!unit || Number.isNaN(amount)) continue;
+    if (!unit) continue;
     total += amount * unit;
     matched = true;
   }
@@ -94,5 +94,5 @@ export function formatDate(date: Date, format: string, locale = "en"): string {
     ss: PAD(date.getSeconds()),
     A: hours24 >= 12 ? "PM" : "AM",
   };
-  return format.replace(/dddd|YYYY|MM|DD|HH|hh|mm|ss|A/g, (token) => tokens[token] ?? token);
+  return format.replace(/dddd|YYYY|MM|DD|HH|hh|mm|ss|A/g, (token) => tokens[token]);
 }

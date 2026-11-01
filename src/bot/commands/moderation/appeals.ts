@@ -45,18 +45,19 @@ const command: SlashOnlyCommand = {
     if (!submission || submission.guildId !== guildId) return void interaction.reply({ embeds: [errorEmbed("Submission not found.")], ephemeral: true });
 
     const status = sub === "accept" ? "accepted" : "rejected";
-    const updated = resolveSubmission(id, status, interaction.user.id, reason);
+    resolveSubmission(id, status, interaction.user.id, reason);
 
     if (status === "rejected") {
-      const form = getAppealForm(submission.formId);
+      const form = getAppealForm(submission.formId)!; // submissions cascade-delete with their form
       const rejectCount = countRejectedSubmissions(guildId, submission.userId);
-      if (form && form.blockAfterRejectCount > 0 && rejectCount >= form.blockAfterRejectCount) {
+      if (form.blockAfterRejectCount && rejectCount >= form.blockAfterRejectCount) {
         blockUser(guildId, submission.userId, "Exceeded rejected appeal limit");
       }
     }
 
     const user = await interaction.client.users.fetch(submission.userId).catch(() => null);
-    await user?.send({ embeds: [infoEmbed(`Your appeal in **${interaction.guild.name}** was **${status}**.${reason ? `\nReason: ${reason}` : ""}`)] }).catch(() => null);
+    const reasonNote = reason ? `\nReason: ${reason}` : "";
+    await user?.send({ embeds: [infoEmbed(`Your appeal in **${interaction.guild.name}** was **${status}**.${reasonNote}`)] }).catch(() => null);
 
     await interaction.reply({ embeds: [successEmbed(`Submission #${id} ${status}.`)] });
   },

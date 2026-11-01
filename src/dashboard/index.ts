@@ -95,8 +95,7 @@ app.use((req, res) => {
   res.status(404).send("Not found");
 });
 
-// eslint-disable-next-line @typescript-eslint/no-unused-vars
-app.use((err: unknown, req: express.Request, res: express.Response, _next: express.NextFunction) => {
+app.use((err: unknown, _req: express.Request, res: express.Response, _next: express.NextFunction) => {
   console.error("[dashboard] unhandled error", err);
   res.status(500).send("Something went wrong.");
 });

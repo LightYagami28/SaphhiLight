@@ -1,6 +1,6 @@
-import { SimpleCommand } from "@bot/structures/command";
 import { infoEmbed } from "@bot/utils/embeds";
 import { getPrefixes } from "@database/repositories/guildConfig";
+import { SimpleCommand } from "@bot/structures/command";
 
 const command: SimpleCommand = {
   kind: "simple",
@@ -19,7 +19,10 @@ const command: SimpleCommand = {
 
     const prefix = getPrefixes(ctx.guild.id)[0];
     const sections = [...byCategory.entries()]
-      .map(([category, names]) => `**${category[0].toUpperCase()}${category.slice(1)}**\n${names.map((n) => `\`${n}\``).join(", ")}`)
+      .map(([category, names]) => {
+        const list = names.map((n) => `\`${n}\``).join(", ");
+        return `**${category[0].toUpperCase()}${category.slice(1)}**\n${list}`;
+      })
       .join("\n\n");
 
     await ctx.reply({ embeds: [infoEmbed(`Prefix: \`${prefix}\` (or mention me)\n\n${sections}`)] });

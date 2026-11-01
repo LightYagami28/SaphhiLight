@@ -1,5 +1,5 @@
 import { Router } from "express";
-import rateLimit from "express-rate-limit";
+import { rateLimit } from "express-rate-limit";
 import { getAppealForm, isUserBlocked, createSubmission } from "@database/repositories/appeals";
 import { listCases } from "@database/repositories/moderation";
 import { doubleCsrfProtection, generateCsrfToken } from "@dashboard/middleware/csrf";
@@ -21,7 +21,7 @@ router.get("/:guildId/:formId", (req, res) => {
   });
 });
 
-router.post("/:guildId/:formId", submitLimiter, doubleCsrfProtection, async (req, res) => {
+router.post("/:guildId/:formId", submitLimiter, doubleCsrfProtection, (req, res) => {
   const form = getAppealForm(Number(req.params.formId));
   if (!form || form.guildId !== req.params.guildId || !form.published) return void res.status(404).send("Form not found");
   if (!req.session.userId) return void res.status(401).send("You must be logged in with Discord to submit an appeal.");

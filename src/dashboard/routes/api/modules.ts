@@ -15,7 +15,7 @@ router.post("/:moduleKey", async (req, res) => {
   if (!def) return void res.status(404).json({ error: "Unknown module" });
   try {
     const body = req.body && typeof req.body === "object" ? (req.body as Record<string, unknown>) : {};
-    const verdict = await validateModuleCreate(def.key, gid(req), req.session.userId ?? "", body);
+    const verdict = await validateModuleCreate(def.key, gid(req), req.session.userId!, body);
     if (!verdict.ok) {
       res.status(verdict.status).json({ error: verdict.error });
       return;
@@ -30,7 +30,7 @@ router.post("/:moduleKey", async (req, res) => {
 
 router.patch("/:moduleKey/:id", (req, res) => {
   const def = MODULES[req.params.moduleKey as string];
-  if (!def || !def.toggle) return void res.status(404).json({ error: "Unknown module or unsupported action" });
+  if (!def?.toggle) return void res.status(404).json({ error: "Unknown module or unsupported action" });
   const updated = def.toggle(gid(req), Number(req.params.id), req.body.enabled === true || req.body.enabled === "true");
   if (!updated) return void res.status(404).json({ error: "Not found" });
   res.json(def.toRow(updated));

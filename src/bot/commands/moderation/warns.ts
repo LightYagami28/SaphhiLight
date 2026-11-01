@@ -1,7 +1,7 @@
-import { SimpleCommand } from "@bot/structures/command";
 import { listCases } from "@database/repositories/moderation";
 import { infoEmbed, errorEmbed } from "@bot/utils/embeds";
 import { isServerManager } from "@bot/utils/permissions";
+import { SimpleCommand } from "@bot/structures/command";
 
 const command: SimpleCommand = {
   kind: "simple",

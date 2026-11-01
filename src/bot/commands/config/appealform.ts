@@ -51,7 +51,8 @@ const command: SlashOnlyCommand = {
 
     if (sub === "publish") {
       const updated = updateAppealForm(interaction.options.getInteger("id", true), { published: interaction.options.getBoolean("published", true) });
-      await interaction.reply({ embeds: [updated ? successEmbed(`Form ${updated.published ? "published" : "unpublished"}.`) : errorEmbed("Not found.")] });
+      const state = updated?.published ? "published" : "unpublished";
+      await interaction.reply({ embeds: [updated ? successEmbed(`Form ${state}.`) : errorEmbed("Not found.")] });
       return;
     }
 
@@ -65,7 +66,6 @@ const command: SlashOnlyCommand = {
     if (sub === "delete") {
       const ok = deleteAppealForm(interaction.options.getInteger("id", true));
       await interaction.reply({ embeds: [ok ? successEmbed("Deleted.") : errorEmbed("Not found.")] });
-      return;
     }
   },
 };

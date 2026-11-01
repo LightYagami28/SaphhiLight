@@ -66,9 +66,11 @@ const command: SlashOnlyCommand = {
       const type = interaction.options.getString("type") as any;
       const messages = listWelcomeMessages(guildId, type);
       if (!messages.length) return void interaction.reply({ embeds: [infoEmbed("No welcome messages configured.")] });
-      await interaction.reply({
-        embeds: [infoEmbed(messages.map((m) => `\`#${m.id}\` [${m.type}] ${m.enabled ? "" : "*(disabled)* "}${m.isDm ? "DM" : `<#${m.channelId}>`} - ${m.content.text?.slice(0, 60) ?? ""}`).join("\n"))],
-      });
+      const describe = (m: (typeof messages)[number]) => {
+        const where = m.isDm ? "DM" : `<#${m.channelId}>`;
+        return `\`#${m.id}\` [${m.type}] ${m.enabled ? "" : "*(disabled)* "}${where} - ${m.content.text?.slice(0, 60) ?? ""}`;
+      };
+      await interaction.reply({ embeds: [infoEmbed(messages.map(describe).join("\n"))] });
       return;
     }
 
@@ -80,8 +82,8 @@ const command: SlashOnlyCommand = {
 
     if (sub === "toggle") {
       const updated = updateWelcomeMessage(guildId, interaction.options.getInteger("id", true), { enabled: interaction.options.getBoolean("enabled", true) });
-      await interaction.reply({ embeds: [updated ? successEmbed(`Message ${updated.enabled ? "enabled" : "disabled"}.`) : errorEmbed("Not found.")] });
-      return;
+      const state = updated?.enabled ? "enabled" : "disabled";
+      await interaction.reply({ embeds: [updated ? successEmbed(`Message ${state}.`) : errorEmbed("Not found.")] });
     }
   },
 };

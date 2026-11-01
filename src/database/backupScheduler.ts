@@ -19,7 +19,7 @@ function encryptFile(buffer: Buffer): Buffer {
   return Buffer.concat([iv, authTag, ciphertext]);
 }
 
-async function runBackup(): Promise<void> {
+export async function runBackup(): Promise<void> {
   if (!env.supabaseUrl || !env.supabaseSecretKey) {
     console.warn("[backup] SUPABASE_URL / SUPABASE_SECRET_KEY not set - skipping scheduled backup.");
     return;
@@ -72,4 +72,3 @@ export function startBackupScheduler(): void {
   console.log(`[backup] scheduled daily Supabase backup (cron: "${env.backupCron}")`);
 }
 
-export { runBackup as runBackupNow };
