@@ -7,14 +7,14 @@ import { cpSync, mkdirSync, rmSync } from "node:fs";
 const out = ".coverage-build";
 
 function run(command, args) {
-  const result = spawnSync(command, args, { stdio: "inherit", shell: process.platform === "win32" });
+  const result = spawnSync(command, args, { stdio: "inherit" });
   if (result.status !== 0) process.exit(result.status ?? 1);
 }
 
 rmSync(out, { recursive: true, force: true });
 mkdirSync("coverage", { recursive: true });
-run("npx", ["tsc", "-p", "tsconfig.test.json"]);
-run("node", ["scripts/resolve-path-aliases.mjs", out]);
+run(process.execPath, ["node_modules/typescript/bin/tsc", "-p", "tsconfig.test.json"]);
+run(process.execPath, ["scripts/resolve-path-aliases.mjs", out]);
 cpSync("src/database/migrations", `${out}/src/database/migrations`, { recursive: true });
 cpSync("src/dashboard/views", `${out}/src/dashboard/views`, { recursive: true });
 const withCoverage = !process.argv.includes("--no-coverage");
@@ -26,4 +26,4 @@ const coverageArgs = [
   "--test-reporter=spec",
   "--test-reporter-destination=stdout",
 ];
-run("node", ["--enable-source-maps", "--test", ...(withCoverage ? coverageArgs : []), `${out}/tests/*.test.js`]);
+run(process.execPath, ["--enable-source-maps", "--test", ...(withCoverage ? coverageArgs : []), `${out}/tests/*.test.js`]);
