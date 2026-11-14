@@ -1,0 +1,13 @@
+# Politica Socket.dev del repo (docs.socket.dev/docs/socket-yml).
+# Triage del report del 2026-11-14: categorie silenziate dopo revisione
+# puntuale dei pacchetti flaggati.
+version: 2
+
+issueRules:
+  # depd, parseurl, uid-safe, forwarded, vary e simili: transitivi di
+  # express 5.3.0 ed express-session 1.19.0, entrambi all'ultima versione
+  # (verificato 2026-11-14).
+  unmaintained: false
+  # esbuild: install script di build standard, gia' gestito con
+  # install-scripts approve better-sqlite3/esbuild.
+  installScripts: false
