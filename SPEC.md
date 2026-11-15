@@ -10,7 +10,7 @@ non affiliata ad altri bot.
 
 ## Stato attuale verificato
 
-Letto dai file il 2026-11-11, ramo `master`. Software proprietario (`LICENSE`,
+Letto dai file il 2026-11-11, ramo `main`. Software proprietario (`LICENSE`,
 `"license": "UNLICENSED"`), repo privato.
 
 | Componente | Versione dichiarata | File |
