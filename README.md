@@ -147,7 +147,7 @@ CI (`.github/workflows/ci.yml`) runs the same steps on every pull request.
 
 Proprietary, all rights reserved to Light. See [LICENSE](LICENSE).
 
+## Documentazione
 
-## Documentation
-
+- [Indice documentazione](docs/README.md)
 - [Documentation index](docs/README.md)
