@@ -88,8 +88,16 @@ export interface ImmuneRole {
   respectHierarchy: boolean;
 }
 
+interface ImmuneRoleRow {
+  id: number;
+  guild_id: string;
+  role_id: string;
+  scope: ImmunityScope;
+  respect_hierarchy: number;
+}
+
 export function listImmuneRoles(guildId: string): ImmuneRole[] {
-  const rows = db.prepare("SELECT * FROM immune_roles WHERE guild_id = ?").all(guildId) as any[];
+  const rows = db.prepare<unknown[], ImmuneRoleRow>("SELECT * FROM immune_roles WHERE guild_id = ?").all(guildId);
   return rows.map((r) => ({
     id: r.id,
     guildId: r.guild_id,
@@ -132,12 +140,18 @@ export interface PredefinedReason {
   alias: string | null;
 }
 
+interface PredefinedReasonRow {
+  id: number;
+  guild_id: string;
+  type: PunishmentType;
+  reason: string;
+  alias: string | null;
+}
+
 export function listPredefinedReasons(guildId: string, type?: PunishmentType): PredefinedReason[] {
   const rows = type
-    ? (db
-        .prepare("SELECT * FROM predefined_reasons WHERE guild_id = ? AND type = ?")
-        .all(guildId, type) as any[])
-    : (db.prepare("SELECT * FROM predefined_reasons WHERE guild_id = ?").all(guildId) as any[]);
+    ? db.prepare<unknown[], PredefinedReasonRow>("SELECT * FROM predefined_reasons WHERE guild_id = ? AND type = ?").all(guildId, type)
+    : db.prepare<unknown[], PredefinedReasonRow>("SELECT * FROM predefined_reasons WHERE guild_id = ?").all(guildId);
   return rows.map((r) => ({
     id: r.id,
     guildId: r.guild_id,
@@ -180,7 +194,25 @@ export interface Case {
   expiresAt: string | null;
 }
 
-function rowToCase(row: any): Case {
+interface CaseRow {
+  id: number;
+  guild_id: string;
+  case_number: number;
+  type: PunishmentType;
+  user_id: string;
+  moderator_id: string;
+  reason: string | null;
+  duration_ms: number | null;
+  proof: string | null;
+  verified_proof: number;
+  notes: string | null;
+  active: number;
+  closed: number;
+  created_at: string;
+  expires_at: string | null;
+}
+
+function rowToCase(row: CaseRow): Case {
   return {
     id: row.id,
     guildId: row.guild_id,
@@ -231,13 +263,15 @@ export function createCase(input: {
 }
 
 export function getCaseById(guildId: string, id: number): Case | null {
-  const row = db.prepare("SELECT * FROM cases WHERE guild_id = ? AND id = ?").get(guildId, id);
+  const row = db
+    .prepare<unknown[], CaseRow>("SELECT * FROM cases WHERE guild_id = ? AND id = ?")
+    .get(guildId, id);
   return row ? rowToCase(row) : null;
 }
 
 export function getCaseByNumber(guildId: string, caseNumber: number): Case | null {
   const row = db
-    .prepare("SELECT * FROM cases WHERE guild_id = ? AND case_number = ?")
+    .prepare<unknown[], CaseRow>("SELECT * FROM cases WHERE guild_id = ? AND case_number = ?")
     .get(guildId, caseNumber);
   return row ? rowToCase(row) : null;
 }
@@ -253,7 +287,7 @@ export function listCases(
   if (filter.type) clauses.push("type = @type");
   if (filter.activeOnly) clauses.push("active = 1");
   const rows = db
-    .prepare(
+    .prepare<Record<string, unknown>, CaseRow>(
       `SELECT * FROM cases WHERE ${clauses.join(" AND ")} ORDER BY case_number DESC LIMIT @limit OFFSET @offset`,
     )
     .all({ guildId, userId: filter.userId, type: filter.type, limit, offset });
@@ -304,7 +338,7 @@ export function deleteCase(guildId: string, caseNumber: number): boolean {
 
 export function listActiveTimedCases(type: Extract<PunishmentType, "mute" | "ban">) {
   const rows = db
-    .prepare(
+    .prepare<unknown[], CaseRow>(
       "SELECT * FROM cases WHERE type = ? AND active = 1 AND expires_at IS NOT NULL AND expires_at <= datetime('now')",
     )
     .all(type);
@@ -320,12 +354,19 @@ export function createReport(guildId: string, reporterId: string, targetId: stri
   return Number(info.lastInsertRowid);
 }
 
-export function listReports(guildId: string, status?: string) {
+export interface UserReportRow {
+  id: number;
+  guild_id: string;
+  reporter_id: string;
+  target_id: string;
+  reason: string;
+  status: string;
+}
+
+export function listReports(guildId: string, status?: string): UserReportRow[] {
   return status
-    ? db
-        .prepare("SELECT * FROM user_reports WHERE guild_id = ? AND status = ? ORDER BY id DESC")
-        .all(guildId, status)
-    : db.prepare("SELECT * FROM user_reports WHERE guild_id = ? ORDER BY id DESC").all(guildId);
+    ? db.prepare<unknown[], UserReportRow>("SELECT * FROM user_reports WHERE guild_id = ? AND status = ? ORDER BY id DESC").all(guildId, status)
+    : db.prepare<unknown[], UserReportRow>("SELECT * FROM user_reports WHERE guild_id = ? ORDER BY id DESC").all(guildId);
 }
 
 export function updateReportStatus(guildId: string, id: number, status: string): void {

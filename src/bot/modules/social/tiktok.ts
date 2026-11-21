@@ -1,5 +1,9 @@
 import { request } from "undici";
 
+function asRecord(value: unknown): Record<string, unknown> | null {
+  return typeof value === "object" && value !== null ? (value as Record<string, unknown>) : null;
+}
+
 export interface TikTokVideo {
   videoId: string;
   description: string;
@@ -27,20 +31,24 @@ export async function fetchLatestTikTokVideos(username: string): Promise<TikTokV
       /<script id="__UNIVERSAL_DATA_FOR_REHYDRATION__"[^>]*>([\s\S]*?)<\/script>/,
     );
     if (!match) return [];
-    const json = JSON.parse(match[1]);
-    const itemModule =
-      json?.["__DEFAULT_SCOPE__"]?.["webapp.user-detail"]?.itemList ??
-      json?.["__DEFAULT_SCOPE__"]?.["webapp.user-detail"]?.userInfo?.itemList ??
-      [];
-    const items = Array.isArray(itemModule) ? itemModule : Object.values(itemModule ?? {});
-    return (items as any[])
-      .map((item) => ({
-        videoId: item.id ?? item.video?.id,
-        description: item.desc ?? "",
-        link: `https://www.tiktok.com/@${username}/video/${item.id ?? item.video?.id}`,
-        createTime: Number(item.createTime ?? 0),
-      }))
-      .filter((v) => v.videoId)
+    const json: unknown = JSON.parse(match[1]);
+    const scope = asRecord(asRecord(json)?.["__DEFAULT_SCOPE__"]);
+    const detail = asRecord(scope?.["webapp.user-detail"]);
+    const itemModule = detail?.itemList ?? asRecord(detail?.userInfo)?.itemList ?? [];
+    const items = Array.isArray(itemModule) ? itemModule : Object.values(asRecord(itemModule) ?? {});
+    return items
+      .map((item: unknown) => {
+        const entry = asRecord(item);
+        const video = asRecord(entry?.video);
+        const videoId = entry?.id ?? video?.id;
+        return {
+          videoId,
+          description: typeof entry?.desc === "string" ? entry.desc : "",
+          link: `https://www.tiktok.com/@${username}/video/${String(videoId ?? "")}`,
+          createTime: Number(entry?.createTime ?? 0),
+        };
+      })
+      .filter((v): v is TikTokVideo => typeof v.videoId === "string")
       .sort((a, b) => b.createTime - a.createTime);
   } catch {
     return [];

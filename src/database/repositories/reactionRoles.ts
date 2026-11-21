@@ -21,7 +21,26 @@ export interface ReactionRoleMessage {
   entries: ReactionRoleEntry[];
 }
 
-function rowToEntry(row: any): ReactionRoleEntry {
+interface ReactionRoleEntryRow {
+  id: number;
+  reaction_role_id: number;
+  emoji: string;
+  role_id: string;
+  remove_role_ids: string | null;
+}
+
+interface ReactionRoleMessageRow {
+  id: number;
+  guild_id: string;
+  message_id: string;
+  channel_id: string;
+  mode: ReactionRoleMode;
+  max_roles_per_user: number | null;
+  whitelist_role_ids: string | null;
+  blacklist_role_ids: string | null;
+}
+
+function rowToEntry(row: ReactionRoleEntryRow): ReactionRoleEntry {
   return {
     id: row.id,
     reactionRoleId: row.reaction_role_id,
@@ -32,12 +51,13 @@ function rowToEntry(row: any): ReactionRoleEntry {
 }
 
 function loadEntries(reactionRoleId: number): ReactionRoleEntry[] {
-  return (
-    db.prepare("SELECT * FROM reaction_role_entries WHERE reaction_role_id = ?").all(reactionRoleId) as any[]
-  ).map(rowToEntry);
+  return db
+    .prepare<unknown[], ReactionRoleEntryRow>("SELECT * FROM reaction_role_entries WHERE reaction_role_id = ?")
+    .all(reactionRoleId)
+    .map(rowToEntry);
 }
 
-function rowToMessage(row: any): ReactionRoleMessage {
+function rowToMessage(row: ReactionRoleMessageRow): ReactionRoleMessage {
   return {
     id: row.id,
     guildId: row.guild_id,
@@ -52,13 +72,16 @@ function rowToMessage(row: any): ReactionRoleMessage {
 }
 
 export function listReactionRoleMessages(guildId: string): ReactionRoleMessage[] {
-  return (db.prepare("SELECT * FROM reaction_roles WHERE guild_id = ?").all(guildId) as any[]).map(
-    rowToMessage,
-  );
+  return db
+    .prepare<unknown[], ReactionRoleMessageRow>("SELECT * FROM reaction_roles WHERE guild_id = ?")
+    .all(guildId)
+    .map(rowToMessage);
 }
 
 export function getReactionRoleMessage(messageId: string): ReactionRoleMessage | null {
-  const row = db.prepare("SELECT * FROM reaction_roles WHERE message_id = ?").get(messageId);
+  const row = db
+    .prepare<unknown[], ReactionRoleMessageRow>("SELECT * FROM reaction_roles WHERE message_id = ?")
+    .get(messageId);
   return row ? rowToMessage(row) : null;
 }
 
@@ -86,7 +109,7 @@ export function createReactionRoleMessage(input: {
       blacklistRoleIds: JSON.stringify(input.blacklistRoleIds ?? []),
     });
   return rowToMessage(
-    db.prepare("SELECT * FROM reaction_roles WHERE id = ?").get(Number(info.lastInsertRowid)),
+    db.prepare<unknown[], ReactionRoleMessageRow>("SELECT * FROM reaction_roles WHERE id = ?").get(Number(info.lastInsertRowid))!,
   );
 }
 
@@ -102,7 +125,7 @@ export function addReactionRoleEntry(
     )
     .run(reactionRoleId, emoji, roleId, JSON.stringify(removeRoleIds));
   return rowToEntry(
-    db.prepare("SELECT * FROM reaction_role_entries WHERE id = ?").get(Number(info.lastInsertRowid)),
+    db.prepare<unknown[], ReactionRoleEntryRow>("SELECT * FROM reaction_role_entries WHERE id = ?").get(Number(info.lastInsertRowid))!,
   );
 }
 

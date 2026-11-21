@@ -19,8 +19,19 @@ export function upsertDashboardUser(user: DashboardUser): void {
   ).run(user);
 }
 
+interface DashboardUserRow {
+  discord_id: string;
+  username: string;
+  avatar_url: string | null;
+  access_token: string;
+  refresh_token: string;
+  token_expires_at: string;
+}
+
 export function getDashboardUser(discordId: string): DashboardUser | null {
-  const row = db.prepare("SELECT * FROM dashboard_users WHERE discord_id = ?").get(discordId) as any;
+  const row = db
+    .prepare<unknown[], DashboardUserRow>("SELECT * FROM dashboard_users WHERE discord_id = ?")
+    .get(discordId);
   if (!row) return null;
   return {
     discordId: row.discord_id,

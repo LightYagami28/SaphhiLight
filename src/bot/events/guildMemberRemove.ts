@@ -10,7 +10,9 @@ const event: BotEvent<"guildMemberRemove"> = {
     if (isIgnored(member.guild.id, "user", member.id)) return;
 
     await logModuleEvent(member.guild, "member_leave", `📤 <@${member.id}> (\`${member.user.tag}\`) left the server.`);
-    await sendWelcomeMessage(member as any, "leave").catch((err) => console.error("[welcome:leave]", err));
+    const fullMember = member.partial ? await member.fetch().catch(() => null) : member;
+    if (!fullMember) return;
+    await sendWelcomeMessage(fullMember, "leave").catch((err) => console.error("[welcome:leave]", err));
   },
 };
 

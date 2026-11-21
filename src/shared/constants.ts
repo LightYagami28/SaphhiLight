@@ -1,3 +1,9 @@
+export function parseChoice<T extends string>(values: readonly T[], value: string, label: string): T {
+  const found = values.find((candidate) => candidate === value);
+  if (!found) throw new Error(`${label} non valido: ${value}`);
+  return found;
+}
+
 export const DEFAULT_PREFIX = "s!";
 
 export const PUNISHMENT_TYPES = ["warn", "mute", "kick", "ban"] as const;

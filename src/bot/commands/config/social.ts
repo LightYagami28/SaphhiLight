@@ -1,7 +1,7 @@
 import { PermissionFlagsBits, SlashCommandBuilder } from "discord.js";
 import { SlashOnlyCommand } from "@bot/structures/command";
 import { addSubscription, listSubscriptions, removeSubscription } from "@database/repositories/social";
-import { SOCIAL_PLATFORMS } from "@shared/constants";
+import { SOCIAL_PLATFORMS, parseChoice } from "@shared/constants";
 import { successEmbed, infoEmbed, errorEmbed } from "@bot/utils/embeds";
 
 const command: SlashOnlyCommand = {
@@ -38,7 +38,7 @@ const command: SlashOnlyCommand = {
     const sub = interaction.options.getSubcommand();
 
     if (sub === "add") {
-      const platform = interaction.options.getString("platform", true) as any;
+      const platform = parseChoice(SOCIAL_PLATFORMS, interaction.options.getString("platform", true), "Piattaforma");
       const externalId = interaction.options.getString("externalid", true);
       const channel = interaction.options.getChannel("channel", true);
       if (channel.guildId !== guildId || !channel.isTextBased()) {
@@ -64,7 +64,8 @@ const command: SlashOnlyCommand = {
     }
 
     if (sub === "list") {
-      const platform = interaction.options.getString("platform") as any;
+      const rawPlatform = interaction.options.getString("platform");
+      const platform = rawPlatform ? parseChoice(SOCIAL_PLATFORMS, rawPlatform, "Piattaforma") : undefined;
       const subs = listSubscriptions(guildId, platform);
       if (!subs.length) return void interaction.reply({ embeds: [infoEmbed("No subscriptions configured.")] });
       await interaction.reply({ embeds: [infoEmbed(subs.map((s) => `\`#${s.id}\` [${s.platform}] ${s.externalId} → <#${s.channelId}>`).join("\n"))] });

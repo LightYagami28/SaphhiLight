@@ -91,9 +91,16 @@ export function logError(guildId: string, message: string, context?: string): vo
   );
 }
 
-export function listErrorLogs(guildId: string, limit = 50) {
+export interface ErrorLogRow {
+  id: number;
+  guild_id: string;
+  message: string;
+  created_at: string;
+}
+
+export function listErrorLogs(guildId: string, limit = 50): ErrorLogRow[] {
   return db
-    .prepare("SELECT * FROM error_logs WHERE guild_id = ? ORDER BY id DESC LIMIT ?")
+    .prepare<unknown[], ErrorLogRow>("SELECT * FROM error_logs WHERE guild_id = ? ORDER BY id DESC LIMIT ?")
     .all(guildId, limit);
 }
 

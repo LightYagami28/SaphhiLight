@@ -18,7 +18,24 @@ export interface SocialSubscription {
   isLive: boolean;
 }
 
-function rowToSub(row: any): SocialSubscription {
+interface SocialSubscriptionRow {
+  id: number;
+  guild_id: string;
+  platform: SocialPlatform;
+  external_id: string;
+  display_name: string | null;
+  channel_id: string;
+  webhook_url: string | null;
+  message_template: string | null;
+  ping_role_id: string | null;
+  auto_publish: number;
+  delete_when_offline: number;
+  last_seen_id: string | null;
+  live_message_id: string | null;
+  is_live: number;
+}
+
+function rowToSub(row: SocialSubscriptionRow): SocialSubscription {
   return {
     id: row.id,
     guildId: row.guild_id,
@@ -39,15 +56,16 @@ function rowToSub(row: any): SocialSubscription {
 
 export function listSubscriptions(guildId: string, platform?: SocialPlatform): SocialSubscription[] {
   const rows = platform
-    ? db.prepare("SELECT * FROM social_subscriptions WHERE guild_id = ? AND platform = ?").all(guildId, platform)
-    : db.prepare("SELECT * FROM social_subscriptions WHERE guild_id = ?").all(guildId);
-  return (rows as any[]).map(rowToSub);
+    ? db.prepare<unknown[], SocialSubscriptionRow>("SELECT * FROM social_subscriptions WHERE guild_id = ? AND platform = ?").all(guildId, platform)
+    : db.prepare<unknown[], SocialSubscriptionRow>("SELECT * FROM social_subscriptions WHERE guild_id = ?").all(guildId);
+  return rows.map(rowToSub);
 }
 
 export function listAllSubscriptions(platform: SocialPlatform): SocialSubscription[] {
-  return (db.prepare("SELECT * FROM social_subscriptions WHERE platform = ?").all(platform) as any[]).map(
-    rowToSub,
-  );
+  return db
+    .prepare<unknown[], SocialSubscriptionRow>("SELECT * FROM social_subscriptions WHERE platform = ?")
+    .all(platform)
+    .map(rowToSub);
 }
 
 export function addSubscription(input: Omit<SocialSubscription, "id" | "lastSeenId" | "liveMessageId" | "isLive">): SocialSubscription {
@@ -69,7 +87,7 @@ export function addSubscription(input: Omit<SocialSubscription, "id" | "lastSeen
       deleteWhenOffline: input.deleteWhenOffline ? 1 : 0,
     });
   return rowToSub(
-    db.prepare("SELECT * FROM social_subscriptions WHERE id = ?").get(Number(info.lastInsertRowid)),
+    db.prepare<unknown[], SocialSubscriptionRow>("SELECT * FROM social_subscriptions WHERE id = ?").get(Number(info.lastInsertRowid))!,
   );
 }
 
@@ -82,7 +100,9 @@ export function updateSubscriptionState(
   id: number,
   patch: Partial<Pick<SocialSubscription, "lastSeenId" | "liveMessageId" | "isLive">>,
 ): void {
-  const current = db.prepare("SELECT * FROM social_subscriptions WHERE id = ?").get(id) as any;
+  const current = db
+    .prepare<unknown[], SocialSubscriptionRow>("SELECT * FROM social_subscriptions WHERE id = ?")
+    .get(id);
   if (!current) return;
   db.prepare(
     "UPDATE social_subscriptions SET last_seen_id=@lastSeenId, live_message_id=@liveMessageId, is_live=@isLive WHERE id=@id",

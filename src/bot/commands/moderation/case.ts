@@ -2,6 +2,7 @@ import { EmbedBuilder, PermissionFlagsBits, SlashCommandBuilder } from "discord.
 import { SlashOnlyCommand } from "@bot/structures/command";
 import { getCaseByNumber, listCases, updateCase, deleteCase, addCaseNote } from "@database/repositories/moderation";
 import { successEmbed, errorEmbed, infoEmbed, COLORS } from "@bot/utils/embeds";
+import { PUNISHMENT_TYPES, parseChoice } from "@shared/constants";
 import { unwarnCase } from "@bot/modules/moderation/caseManager";
 
 function caseEmbed(c: NonNullable<ReturnType<typeof getCaseByNumber>>): EmbedBuilder {
@@ -32,7 +33,8 @@ async function info(interaction: Interaction): Promise<void> {
 
 async function list(interaction: Interaction): Promise<void> {
   const user = interaction.options.getUser("user");
-  const type = interaction.options.getString("type") as any;
+  const rawType = interaction.options.getString("type");
+  const type = rawType ? parseChoice(PUNISHMENT_TYPES, rawType, "Tipo caso") : undefined;
   const cases = listCases(interaction.guildId, { userId: user?.id, type }, 15);
   const lines = cases.map((c) => `**#${c.caseNumber}** \`${c.type}\` <@${c.userId}> - ${c.reason ?? "No reason"}`);
   await interaction.reply({ embeds: [infoEmbed(lines.length ? lines.join("\n") : "No cases found.")] });

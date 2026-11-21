@@ -1,7 +1,7 @@
-import { PermissionFlagsBits, SlashCommandBuilder } from "discord.js";
+import { PermissionFlagsBits, SlashCommandBuilder, SlashCommandStringOption } from "discord.js";
 import { SlashOnlyCommand } from "@bot/structures/command";
-import { createAutomodRule, listAutomodRules, updateAutomodRule, deleteAutomodRule, getJoinGuardConfig, updateJoinGuardConfig } from "@database/repositories/automod";
-import { AutomodAction } from "@shared/constants";
+import { createAutomodRule, listAutomodRules, updateAutomodRule, deleteAutomodRule, getJoinGuardConfig, updateJoinGuardConfig, JoinGuardConfig } from "@database/repositories/automod";
+import { AutomodAction, AutomodRuleType } from "@shared/constants";
 import { successEmbed, infoEmbed, errorEmbed } from "@bot/utils/embeds";
 
 function parseActions(input: string): AutomodAction[] {
@@ -11,11 +11,15 @@ function parseActions(input: string): AutomodAction[] {
     .filter((s): s is AutomodAction => ["delete", "warn", "mute", "kick", "ban", "report", "message"].includes(s));
 }
 
-const actionsOption = (o: any) => o.setName("actions").setDescription("Comma-separated: delete,warn,mute,kick,ban,report,message").setRequired(true);
+const actionsOption = (o: SlashCommandStringOption) => o.setName("actions").setDescription("Comma-separated: delete,warn,mute,kick,ban,report,message").setRequired(true);
 
 type Interaction = Parameters<SlashOnlyCommand["execute"]>[0];
 
-function buildRuleSpec(interaction: Interaction, sub: string): { type: string; config: Record<string, unknown> } {
+function isJoinGuardAction(value: string): value is JoinGuardConfig["action"] {
+  return value === "kick" || value === "ban" || value === "quarantine_role" || value === "log_only";
+}
+
+function buildRuleSpec(interaction: Interaction, sub: string): { type: AutomodRuleType; config: Record<string, unknown> } {
   const o = interaction.options;
   switch (sub) {
     case "addkeyword":
@@ -44,7 +48,7 @@ async function addRule(interaction: Interaction, sub: string): Promise<void> {
   const rule = createAutomodRule({
     guildId: interaction.guildId,
     name,
-    type: type as any,
+    type,
     enabled: true,
     config,
     actions,
@@ -84,7 +88,7 @@ async function toggleRule(interaction: Interaction): Promise<void> {
 
 async function configureJoinGuard(interaction: Interaction): Promise<void> {
   const o = interaction.options;
-  const patch: Record<string, unknown> = {};
+  const patch: Partial<Omit<JoinGuardConfig, "guildId">> = {};
   const enabled = o.getBoolean("enabled");
   const minAge = o.getInteger("minaccountagehours");
   const blockAvatar = o.getBoolean("blockdefaultavatar");
@@ -93,9 +97,9 @@ async function configureJoinGuard(interaction: Interaction): Promise<void> {
   if (enabled !== null) patch.enabled = enabled;
   if (minAge !== null) patch.minAccountAgeHours = minAge;
   if (blockAvatar !== null) patch.blockDefaultAvatar = blockAvatar;
-  if (action) patch.action = action;
+  if (action && isJoinGuardAction(action)) patch.action = action;
   if (logChannel) patch.logChannelId = logChannel.id;
-  const updated = updateJoinGuardConfig(interaction.guildId, patch as any);
+  const updated = updateJoinGuardConfig(interaction.guildId, patch);
   const state = updated.enabled ? "enabled" : "disabled";
   await interaction.reply({ embeds: [successEmbed(`Join Guard ${state}. Min age: ${updated.minAccountAgeHours}h, action: ${updated.action}.`)] });
 }
