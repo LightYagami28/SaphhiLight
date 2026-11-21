@@ -47,9 +47,12 @@ export function removeLoggingIgnore(guildId: string, targetType: IgnoreTargetTyp
 }
 
 export function listLoggingIgnores(guildId: string): { targetType: IgnoreTargetType; targetId: string }[] {
-  return (
-    db.prepare("SELECT target_type, target_id FROM logging_ignore WHERE guild_id = ?").all(guildId) as any[]
-  ).map((r) => ({ targetType: r.target_type, targetId: r.target_id }));
+  return db
+    .prepare<unknown[], { target_type: IgnoreTargetType; target_id: string }>(
+      "SELECT target_type, target_id FROM logging_ignore WHERE guild_id = ?",
+    )
+    .all(guildId)
+    .map((r) => ({ targetType: r.target_type, targetId: r.target_id }));
 }
 
 export function isIgnored(guildId: string, targetType: IgnoreTargetType, targetId: string): boolean {

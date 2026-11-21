@@ -42,7 +42,7 @@ const command: SlashOnlyCommand = {
         await interaction.reply({ embeds: [errorEmbed("You do not have permission to view reports.")], ephemeral: true });
         return;
       }
-      const reports = listReports(interaction.guildId, "pending") as any[];
+      const reports = listReports(interaction.guildId, "pending");
       if (!reports.length) return void interaction.reply({ embeds: [infoEmbed("No pending reports.")], ephemeral: true });
       const lines = reports.map((r) => `**#${r.id}** <@${r.reporter_id}> reported <@${r.target_id}>: ${r.reason}`);
       await interaction.reply({ embeds: [infoEmbed(lines.join("\n"))], ephemeral: true });

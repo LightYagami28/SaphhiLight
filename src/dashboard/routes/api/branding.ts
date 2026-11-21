@@ -14,8 +14,10 @@ router.get("/", (req, res) => {
 router.post("/checkout", async (req, res) => {
   if (!stripe) return void res.status(503).json({ error: "Billing is not configured on this instance yet." });
 
-  const { tier, period } = req.body as { tier: string; period: "monthly" | "yearly" };
-  const priceId = (env.stripePriceIds as any)[tier]?.[period];
+  const { tier, period } = req.body as { tier: string; period: string };
+  const tierKey = BRANDING_TIERS.find((definition) => definition.key === tier)?.key;
+  const periodKey = period === "monthly" || period === "yearly" ? period : null;
+  const priceId = tierKey && periodKey ? env.stripePriceIds[tierKey][periodKey] : undefined;
   if (!priceId) return void res.status(400).json({ error: "Unknown tier/period." });
 
   const guildId = gid(req);

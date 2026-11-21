@@ -10,7 +10,17 @@ export interface JoinRole {
   userId: string | null;
 }
 
-function rowToJoinRole(row: any): JoinRole {
+interface JoinRoleRow {
+  id: number;
+  guild_id: string;
+  role_id: string;
+  delay_seconds: number;
+  requires_rules_screening: number;
+  is_bot_role: number;
+  user_id: string | null;
+}
+
+function rowToJoinRole(row: JoinRoleRow): JoinRole {
   return {
     id: row.id,
     guildId: row.guild_id,
@@ -23,9 +33,10 @@ function rowToJoinRole(row: any): JoinRole {
 }
 
 export function listJoinRoles(guildId: string): JoinRole[] {
-  return (db.prepare("SELECT * FROM join_roles WHERE guild_id = ?").all(guildId) as any[]).map(
-    rowToJoinRole,
-  );
+  return db
+    .prepare<unknown[], JoinRoleRow>("SELECT * FROM join_roles WHERE guild_id = ?")
+    .all(guildId)
+    .map(rowToJoinRole);
 }
 
 export function addJoinRole(input: Omit<JoinRole, "id">): JoinRole {
@@ -43,7 +54,7 @@ export function addJoinRole(input: Omit<JoinRole, "id">): JoinRole {
       userId: input.userId,
     });
   return rowToJoinRole(
-    db.prepare("SELECT * FROM join_roles WHERE id = ?").get(Number(info.lastInsertRowid)),
+    db.prepare<unknown[], JoinRoleRow>("SELECT * FROM join_roles WHERE id = ?").get(Number(info.lastInsertRowid))!,
   );
 }
 

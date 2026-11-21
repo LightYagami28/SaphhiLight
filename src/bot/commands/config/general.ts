@@ -44,7 +44,7 @@ async function managerList(interaction: Interaction): Promise<void> {
 }
 
 async function errorLogView(interaction: Interaction): Promise<void> {
-  const logs = listErrorLogs(interaction.guildId, 10) as any[];
+  const logs = listErrorLogs(interaction.guildId, 10);
   const text = logs.length ? logs.map((l) => `\`#${l.id}\` ${l.message} (${l.created_at})`).join("\n") : "No errors logged.";
   await interaction.reply({ embeds: [infoEmbed(text)], ephemeral: true });
 }

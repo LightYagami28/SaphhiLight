@@ -24,7 +24,21 @@ export interface AppealForm {
   published: boolean;
 }
 
-function rowToForm(row: any): AppealForm {
+interface AppealFormRow {
+  id: number;
+  guild_id: string;
+  name: string;
+  description: string | null;
+  icon_url: string | null;
+  requires_punishment: number;
+  block_after_reject_count: number;
+  channel_id: string | null;
+  create_thread: number;
+  sections: string | null;
+  published: number;
+}
+
+function rowToForm(row: AppealFormRow): AppealForm {
   return {
     id: row.id,
     guildId: row.guild_id,
@@ -42,13 +56,13 @@ function rowToForm(row: any): AppealForm {
 
 export function listAppealForms(guildId: string, publishedOnly = false): AppealForm[] {
   const rows = publishedOnly
-    ? db.prepare("SELECT * FROM appeal_forms WHERE guild_id = ? AND published = 1").all(guildId)
-    : db.prepare("SELECT * FROM appeal_forms WHERE guild_id = ?").all(guildId);
-  return (rows as any[]).map(rowToForm);
+    ? db.prepare<unknown[], AppealFormRow>("SELECT * FROM appeal_forms WHERE guild_id = ? AND published = 1").all(guildId)
+    : db.prepare<unknown[], AppealFormRow>("SELECT * FROM appeal_forms WHERE guild_id = ?").all(guildId);
+  return rows.map(rowToForm);
 }
 
 export function getAppealForm(id: number): AppealForm | null {
-  const row = db.prepare("SELECT * FROM appeal_forms WHERE id = ?").get(id);
+  const row = db.prepare<unknown[], AppealFormRow>("SELECT * FROM appeal_forms WHERE id = ?").get(id);
   return row ? rowToForm(row) : null;
 }
 
@@ -114,7 +128,21 @@ export interface AppealSubmission {
   resolvedAt: string | null;
 }
 
-function rowToSubmission(row: any): AppealSubmission {
+interface AppealSubmissionRow {
+  id: number;
+  form_id: number;
+  guild_id: string;
+  user_id: string;
+  case_id: number | null;
+  answers: string | null;
+  status: AppealStatus;
+  resolved_by: string | null;
+  resolved_reason: string | null;
+  created_at: string;
+  resolved_at: string | null;
+}
+
+function rowToSubmission(row: AppealSubmissionRow): AppealSubmission {
   return {
     id: row.id,
     formId: row.form_id,
@@ -143,19 +171,19 @@ export function createSubmission(input: {
     )
     .run(input.formId, input.guildId, input.userId, input.caseId ?? null, JSON.stringify(input.answers));
   return rowToSubmission(
-    db.prepare("SELECT * FROM appeal_submissions WHERE id = ?").get(Number(info.lastInsertRowid)),
+    db.prepare<unknown[], AppealSubmissionRow>("SELECT * FROM appeal_submissions WHERE id = ?").get(Number(info.lastInsertRowid))!,
   );
 }
 
 export function listSubmissions(guildId: string, status?: AppealStatus): AppealSubmission[] {
   const rows = status
-    ? db.prepare("SELECT * FROM appeal_submissions WHERE guild_id = ? AND status = ? ORDER BY id DESC").all(guildId, status)
-    : db.prepare("SELECT * FROM appeal_submissions WHERE guild_id = ? ORDER BY id DESC").all(guildId);
-  return (rows as any[]).map(rowToSubmission);
+    ? db.prepare<unknown[], AppealSubmissionRow>("SELECT * FROM appeal_submissions WHERE guild_id = ? AND status = ? ORDER BY id DESC").all(guildId, status)
+    : db.prepare<unknown[], AppealSubmissionRow>("SELECT * FROM appeal_submissions WHERE guild_id = ? ORDER BY id DESC").all(guildId);
+  return rows.map(rowToSubmission);
 }
 
 export function getSubmission(id: number): AppealSubmission | null {
-  const row = db.prepare("SELECT * FROM appeal_submissions WHERE id = ?").get(id);
+  const row = db.prepare<unknown[], AppealSubmissionRow>("SELECT * FROM appeal_submissions WHERE id = ?").get(id);
   return row ? rowToSubmission(row) : null;
 }
 

@@ -17,7 +17,23 @@ export interface BrandingConfig {
   currentPeriodEnd: string | null;
 }
 
-function rowToBranding(row: any): BrandingConfig {
+interface BrandingRow {
+  guild_id: string;
+  tier: BrandingConfig["tier"];
+  stripe_customer_id: string | null;
+  stripe_subscription_id: string | null;
+  status: BrandingConfig["status"];
+  bot_username: string | null;
+  bot_avatar_url: string | null;
+  bot_status_text: string | null;
+  bot_activity_type: string | null;
+  disable_logging_webhooks: number;
+  global_user_tracking: number;
+  assigned_token_ref: string | null;
+  current_period_end: string | null;
+}
+
+function rowToBranding(row: BrandingRow): BrandingConfig {
   return {
     guildId: row.guild_id,
     tier: row.tier,
@@ -36,7 +52,7 @@ function rowToBranding(row: any): BrandingConfig {
 }
 
 export function getBrandingConfig(guildId: string): BrandingConfig {
-  const row = db.prepare("SELECT * FROM branding_config WHERE guild_id = ?").get(guildId);
+  const row = db.prepare<unknown[], BrandingRow>("SELECT * FROM branding_config WHERE guild_id = ?").get(guildId);
   if (row) return rowToBranding(row);
   db.prepare("INSERT INTO branding_config (guild_id) VALUES (?)").run(guildId);
   return getBrandingConfig(guildId);
@@ -70,12 +86,15 @@ export function updateBrandingConfig(guildId: string, patch: Partial<Omit<Brandi
 }
 
 export function findGuildByStripeCustomer(stripeCustomerId: string): BrandingConfig | null {
-  const row = db.prepare("SELECT * FROM branding_config WHERE stripe_customer_id = ?").get(stripeCustomerId);
+  const row = db
+    .prepare<unknown[], BrandingRow>("SELECT * FROM branding_config WHERE stripe_customer_id = ?")
+    .get(stripeCustomerId);
   return row ? rowToBranding(row) : null;
 }
 
 export function listActiveBrandedGuilds(): BrandingConfig[] {
-  return (db.prepare("SELECT * FROM branding_config WHERE status = 'active'").all() as any[]).map(
-    rowToBranding,
-  );
+  return db
+    .prepare<unknown[], BrandingRow>("SELECT * FROM branding_config WHERE status = 'active'")
+    .all()
+    .map(rowToBranding);
 }

@@ -1,6 +1,7 @@
 import { Router } from "express";
 import Stripe from "stripe";
 import { env } from "@shared/env";
+import { BRANDING_TIERS } from "@shared/constants";
 import { updateBrandingConfig } from "@database/repositories/branding";
 
 const router = Router();
@@ -32,10 +33,10 @@ router.post("/", async (req, res) => {
       case "checkout.session.completed": {
         const session = event.data.object as Stripe.Checkout.Session;
         const guildId = session.metadata?.guildId;
-        const tier = session.metadata?.tier;
+        const tier = BRANDING_TIERS.find((definition) => definition.key === session.metadata?.tier)?.key ?? null;
         if (guildId) {
           updateBrandingConfig(guildId, {
-            tier: tier as any,
+            tier,
             status: "active",
             stripeCustomerId: session.customer as string,
             stripeSubscriptionId: session.subscription as string,
@@ -49,9 +50,14 @@ router.post("/", async (req, res) => {
         const { findGuildByStripeCustomer } = await import("@database/repositories/branding");
         const branding = findGuildByStripeCustomer(subscription.customer as string);
         if (branding) {
+          // Stripe espone la fine del periodo sugli item, non più sulla subscription.
+          const periodEnd = subscription.items.data.reduce(
+            (max, item) => Math.max(max, item.current_period_end),
+            0,
+          );
           updateBrandingConfig(branding.guildId, {
             status: brandingStatus(subscription.status),
-            currentPeriodEnd: new Date((subscription as any).current_period_end * 1000).toISOString(),
+            currentPeriodEnd: periodEnd ? new Date(periodEnd * 1000).toISOString() : branding.currentPeriodEnd,
           });
         }
         break;
