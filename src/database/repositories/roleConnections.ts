@@ -15,7 +15,16 @@ export interface RoleConnection {
   enabled: boolean;
 }
 
-function rowToConnection(row: any): RoleConnection {
+interface RoleConnectionRow {
+  id: number;
+  guild_id: string;
+  main_role_id: string;
+  logic: RoleConnectionLogic;
+  conditions: string | null;
+  enabled: number;
+}
+
+function rowToConnection(row: RoleConnectionRow): RoleConnection {
   return {
     id: row.id,
     guildId: row.guild_id,
@@ -27,9 +36,10 @@ function rowToConnection(row: any): RoleConnection {
 }
 
 export function listRoleConnections(guildId: string): RoleConnection[] {
-  return (db.prepare("SELECT * FROM role_connections WHERE guild_id = ?").all(guildId) as any[]).map(
-    rowToConnection,
-  );
+  return db
+    .prepare<unknown[], RoleConnectionRow>("SELECT * FROM role_connections WHERE guild_id = ?")
+    .all(guildId)
+    .map(rowToConnection);
 }
 
 export function createRoleConnection(input: Omit<RoleConnection, "id">): RoleConnection {
@@ -46,7 +56,7 @@ export function createRoleConnection(input: Omit<RoleConnection, "id">): RoleCon
       enabled: input.enabled ? 1 : 0,
     });
   return rowToConnection(
-    db.prepare("SELECT * FROM role_connections WHERE id = ?").get(Number(info.lastInsertRowid)),
+    db.prepare<unknown[], RoleConnectionRow>("SELECT * FROM role_connections WHERE id = ?").get(Number(info.lastInsertRowid))!,
   );
 }
 
@@ -70,7 +80,9 @@ export function updateRoleConnection(
     conditions: JSON.stringify(merged.conditions),
     enabled: merged.enabled ? 1 : 0,
   });
-  return rowToConnection(db.prepare("SELECT * FROM role_connections WHERE id = ?").get(id));
+  return rowToConnection(
+    db.prepare<unknown[], RoleConnectionRow>("SELECT * FROM role_connections WHERE id = ?").get(id)!,
+  );
 }
 
 export function deleteRoleConnection(guildId: string, id: number): boolean {

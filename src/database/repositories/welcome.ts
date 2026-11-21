@@ -1,4 +1,5 @@
 import { db, parseJsonColumn } from "@database/db";
+import type { APIEmbed } from "discord.js";
 import { randomInt } from "node:crypto";
 import { WelcomeMessageType } from "@shared/constants";
 
@@ -20,14 +21,27 @@ export interface WelcomeMessage {
   type: WelcomeMessageType;
   channelId: string | null;
   isDm: boolean;
-  content: { text?: string; embeds?: unknown[] };
+  content: { text?: string; embeds?: APIEmbed[] };
   groupId: string | null;
   weight: number;
   settings: WelcomeMessageSettings;
   enabled: boolean;
 }
 
-function rowToMessage(row: any): WelcomeMessage {
+interface WelcomeMessageRow {
+  id: number;
+  guild_id: string;
+  type: WelcomeMessageType;
+  channel_id: string | null;
+  is_dm: number;
+  content: string | null;
+  group_id: string | null;
+  weight: number;
+  settings: string | null;
+  enabled: number;
+}
+
+function rowToMessage(row: WelcomeMessageRow): WelcomeMessage {
   return {
     id: row.id,
     guildId: row.guild_id,
@@ -44,13 +58,15 @@ function rowToMessage(row: any): WelcomeMessage {
 
 export function listWelcomeMessages(guildId: string, type?: WelcomeMessageType): WelcomeMessage[] {
   const rows = type
-    ? db.prepare("SELECT * FROM welcome_messages WHERE guild_id = ? AND type = ?").all(guildId, type)
-    : db.prepare("SELECT * FROM welcome_messages WHERE guild_id = ?").all(guildId);
-  return (rows as any[]).map(rowToMessage);
+    ? db.prepare<unknown[], WelcomeMessageRow>("SELECT * FROM welcome_messages WHERE guild_id = ? AND type = ?").all(guildId, type)
+    : db.prepare<unknown[], WelcomeMessageRow>("SELECT * FROM welcome_messages WHERE guild_id = ?").all(guildId);
+  return rows.map(rowToMessage);
 }
 
 export function getWelcomeMessage(guildId: string, id: number): WelcomeMessage | null {
-  const row = db.prepare("SELECT * FROM welcome_messages WHERE guild_id = ? AND id = ?").get(guildId, id);
+  const row = db
+    .prepare<unknown[], WelcomeMessageRow>("SELECT * FROM welcome_messages WHERE guild_id = ? AND id = ?")
+    .get(guildId, id);
   return row ? rowToMessage(row) : null;
 }
 

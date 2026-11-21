@@ -1,4 +1,4 @@
-import { ActionRowBuilder, BaseMessageOptions, ButtonBuilder, ButtonStyle, StringSelectMenuBuilder } from "discord.js";
+import { ActionRowBuilder, BaseMessageOptions, ButtonBuilder, ButtonStyle, MessageActionRowComponentBuilder, StringSelectMenuBuilder } from "discord.js";
 import { Template } from "@database/repositories/commands";
 
 const STYLE_MAP: Record<string, ButtonStyle> = {
@@ -12,10 +12,10 @@ const STYLE_MAP: Record<string, ButtonStyle> = {
 export function buildTemplateMessage(template: Template): BaseMessageOptions {
   const payload: BaseMessageOptions = {
     content: template.content.text || undefined,
-    embeds: (template.content.embeds as any[]) ?? [],
+    embeds: template.content.embeds ?? [],
   };
 
-  const rows: ActionRowBuilder<any>[] = [];
+  const rows: ActionRowBuilder<MessageActionRowComponentBuilder>[] = [];
 
   if (template.content.buttons?.length) {
     const row = new ActionRowBuilder<ButtonBuilder>();

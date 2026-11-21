@@ -15,7 +15,21 @@ export interface AutomodRule {
   excludeChannels: string[];
 }
 
-function rowToRule(row: any): AutomodRule {
+interface AutomodRuleRow {
+  id: number;
+  guild_id: string;
+  name: string;
+  type: AutomodRuleType;
+  enabled: number;
+  config: string | null;
+  actions: string | null;
+  include_roles: string | null;
+  exclude_roles: string | null;
+  include_channels: string | null;
+  exclude_channels: string | null;
+}
+
+function rowToRule(row: AutomodRuleRow): AutomodRule {
   return {
     id: row.id,
     guildId: row.guild_id,
@@ -33,13 +47,15 @@ function rowToRule(row: any): AutomodRule {
 
 export function listAutomodRules(guildId: string, enabledOnly = false): AutomodRule[] {
   const rows = enabledOnly
-    ? db.prepare("SELECT * FROM automod_rules WHERE guild_id = ? AND enabled = 1").all(guildId)
-    : db.prepare("SELECT * FROM automod_rules WHERE guild_id = ?").all(guildId);
-  return (rows as any[]).map(rowToRule);
+    ? db.prepare<unknown[], AutomodRuleRow>("SELECT * FROM automod_rules WHERE guild_id = ? AND enabled = 1").all(guildId)
+    : db.prepare<unknown[], AutomodRuleRow>("SELECT * FROM automod_rules WHERE guild_id = ?").all(guildId);
+  return rows.map(rowToRule);
 }
 
 export function getAutomodRule(guildId: string, id: number): AutomodRule | null {
-  const row = db.prepare("SELECT * FROM automod_rules WHERE guild_id = ? AND id = ?").get(guildId, id);
+  const row = db
+    .prepare<unknown[], AutomodRuleRow>("SELECT * FROM automod_rules WHERE guild_id = ? AND id = ?")
+    .get(guildId, id);
   return row ? rowToRule(row) : null;
 }
 
@@ -105,8 +121,19 @@ export interface JoinGuardConfig {
   logChannelId: string | null;
 }
 
+interface JoinGuardRow {
+  enabled: number;
+  min_account_age_hours: number;
+  block_default_avatar: number;
+  block_generated_name: number;
+  flagged_name_patterns: string | null;
+  block_unverified_bots: number;
+  action: JoinGuardConfig["action"];
+  log_channel_id: string | null;
+}
+
 export function getJoinGuardConfig(guildId: string): JoinGuardConfig {
-  const row = db.prepare("SELECT * FROM join_guard_config WHERE guild_id = ?").get(guildId) as any;
+  const row = db.prepare<unknown[], JoinGuardRow>("SELECT * FROM join_guard_config WHERE guild_id = ?").get(guildId);
   if (row) {
     return {
       guildId,
