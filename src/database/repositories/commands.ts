@@ -1,4 +1,5 @@
 import { db, parseJsonColumn } from "@database/db";
+import type { APIEmbed } from "discord.js";
 
 export type CustomCommandActionType =
   | "send_channel"
@@ -32,7 +33,23 @@ export interface CustomCommand {
   autoReply: boolean;
 }
 
-function rowToCommand(row: any): CustomCommand {
+interface CustomCommandRow {
+  id: number;
+  guild_id: string;
+  name: string;
+  aliases: string | null;
+  actions: string | null;
+  prefix_enabled: number;
+  slash_enabled: number;
+  ephemeral: number;
+  role_restrict: string | null;
+  channel_restrict: string | null;
+  cooldown_seconds: number;
+  auto_delete_seconds: number | null;
+  auto_reply: number;
+}
+
+function rowToCommand(row: CustomCommandRow): CustomCommand {
   return {
     id: row.id,
     guildId: row.guild_id,
@@ -51,14 +68,15 @@ function rowToCommand(row: any): CustomCommand {
 }
 
 export function listCustomCommands(guildId: string): CustomCommand[] {
-  return (db.prepare("SELECT * FROM custom_commands WHERE guild_id = ?").all(guildId) as any[]).map(
-    rowToCommand,
-  );
+  return db
+    .prepare<unknown[], CustomCommandRow>("SELECT * FROM custom_commands WHERE guild_id = ?")
+    .all(guildId)
+    .map(rowToCommand);
 }
 
 export function getCustomCommand(guildId: string, name: string): CustomCommand | null {
   const row = db
-    .prepare("SELECT * FROM custom_commands WHERE guild_id = ? AND name = ?")
+    .prepare<unknown[], CustomCommandRow>("SELECT * FROM custom_commands WHERE guild_id = ? AND name = ?")
     .get(guildId, name.toLowerCase());
   return row ? rowToCommand(row) : null;
 }
@@ -132,10 +150,20 @@ export interface DefaultCommandSettings {
   cooldownSeconds: number;
 }
 
+interface DefaultCommandSettingsRow {
+  enabled: number;
+  aliases: string | null;
+  role_restrict: string | null;
+  channel_restrict: string | null;
+  cooldown_seconds: number;
+}
+
 export function getDefaultCommandSettings(guildId: string, commandName: string): DefaultCommandSettings {
   const row = db
-    .prepare("SELECT * FROM default_command_settings WHERE guild_id = ? AND command_name = ?")
-    .get(guildId, commandName) as any;
+    .prepare<unknown[], DefaultCommandSettingsRow>(
+      "SELECT * FROM default_command_settings WHERE guild_id = ? AND command_name = ?",
+    )
+    .get(guildId, commandName);
   if (row) {
     return {
       guildId,
@@ -189,7 +217,7 @@ export interface Template {
   name: string;
   content: {
     text?: string;
-    embeds?: unknown[];
+    embeds?: APIEmbed[];
     buttons?: { id: string; label: string; style: string; action: CustomCommandAction }[];
     selectMenu?: {
       id: string;
@@ -201,7 +229,16 @@ export interface Template {
   scheduledAt: string | null;
 }
 
-function rowToTemplate(row: any): Template {
+interface TemplateRow {
+  id: number;
+  guild_id: string;
+  name: string;
+  content: string | null;
+  sticky: number;
+  scheduled_at: string | null;
+}
+
+function rowToTemplate(row: TemplateRow): Template {
   return {
     id: row.id,
     guildId: row.guild_id,
@@ -213,19 +250,20 @@ function rowToTemplate(row: any): Template {
 }
 
 export function listTemplates(guildId: string): Template[] {
-  return (db.prepare("SELECT * FROM templates WHERE guild_id = ?").all(guildId) as any[]).map(
-    rowToTemplate,
-  );
+  return db
+    .prepare<unknown[], TemplateRow>("SELECT * FROM templates WHERE guild_id = ?")
+    .all(guildId)
+    .map(rowToTemplate);
 }
 
 export function getTemplateById(id: number): Template | null {
-  const row = db.prepare("SELECT * FROM templates WHERE id = ?").get(id);
+  const row = db.prepare<unknown[], TemplateRow>("SELECT * FROM templates WHERE id = ?").get(id);
   return row ? rowToTemplate(row) : null;
 }
 
 export function getTemplate(guildId: string, name: string): Template | null {
   const row = db
-    .prepare("SELECT * FROM templates WHERE guild_id = ? AND name = ?")
+    .prepare<unknown[], TemplateRow>("SELECT * FROM templates WHERE guild_id = ? AND name = ?")
     .get(guildId, name.toLowerCase());
   return row ? rowToTemplate(row) : null;
 }

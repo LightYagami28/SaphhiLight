@@ -1,5 +1,6 @@
 import { listAppealForms, listSubmissions, resolveSubmission, getSubmission, blockUser, countRejectedSubmissions, getAppealForm } from "@database/repositories/appeals";
 import { guildRouter, gid } from "@dashboard/routerHelpers";
+import { APPEAL_STATUSES, parseChoice } from "@shared/constants";
 
 const router = guildRouter();
 
@@ -8,7 +9,9 @@ router.get("/forms", (req, res) => {
 });
 
 router.get("/submissions", (req, res) => {
-  res.json(listSubmissions(gid(req), req.query.status as any));
+  const rawStatus = req.query.status;
+  const status = typeof rawStatus === "string" ? parseChoice(APPEAL_STATUSES, rawStatus, "Stato appello") : undefined;
+  res.json(listSubmissions(gid(req), status));
 });
 
 router.post("/submissions/:id/resolve", (req, res) => {

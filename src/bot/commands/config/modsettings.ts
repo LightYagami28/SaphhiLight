@@ -2,7 +2,7 @@ import { PermissionFlagsBits, SlashCommandBuilder } from "discord.js";
 import { SlashOnlyCommand } from "@bot/structures/command";
 import { updateModSettings, addImmuneRole, removeImmuneRole, listImmuneRoles } from "@database/repositories/moderation";
 import { parseDuration, formatDurationMs } from "@shared/time";
-import { IMMUNITY_SCOPES } from "@shared/constants";
+import { IMMUNITY_SCOPES, parseChoice } from "@shared/constants";
 import { successEmbed, infoEmbed, errorEmbed } from "@bot/utils/embeds";
 
 type Interaction = Parameters<SlashOnlyCommand["execute"]>[0];
@@ -38,12 +38,12 @@ async function update(interaction: Interaction): Promise<void> {
 }
 
 async function immuneAdd(interaction: Interaction): Promise<void> {
-  addImmuneRole(interaction.guildId, interaction.options.getRole("role", true).id, interaction.options.getString("scope", true) as any);
+  addImmuneRole(interaction.guildId, interaction.options.getRole("role", true).id, parseChoice(IMMUNITY_SCOPES, interaction.options.getString("scope", true), "Ambito immunità"));
   await interaction.reply({ embeds: [successEmbed("Immune role added.")] });
 }
 
 async function immuneRemove(interaction: Interaction): Promise<void> {
-  removeImmuneRole(interaction.guildId, interaction.options.getRole("role", true).id, interaction.options.getString("scope", true) as any);
+  removeImmuneRole(interaction.guildId, interaction.options.getRole("role", true).id, parseChoice(IMMUNITY_SCOPES, interaction.options.getString("scope", true), "Ambito immunità"));
   await interaction.reply({ embeds: [successEmbed("Immune role removed.")] });
 }
 

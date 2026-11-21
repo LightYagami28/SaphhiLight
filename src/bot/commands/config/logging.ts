@@ -1,7 +1,9 @@
 import { PermissionFlagsBits, SlashCommandBuilder } from "discord.js";
 import { SlashOnlyCommand } from "@bot/structures/command";
 import { setLoggingChannel, setLoggingChannelForAll, getLoggingConfig, addLoggingIgnore, removeLoggingIgnore } from "@database/repositories/logging";
-import { LOG_CATEGORIES } from "@shared/constants";
+import { LOG_CATEGORIES, parseChoice } from "@shared/constants";
+
+const IGNORE_TARGET_TYPES = ["channel", "role", "user"] as const;
 import { successEmbed, infoEmbed } from "@bot/utils/embeds";
 
 const command: SlashOnlyCommand = {
@@ -50,7 +52,7 @@ const command: SlashOnlyCommand = {
     const sub = interaction.options.getSubcommand();
 
     if (!group && sub === "set") {
-      const category = interaction.options.getString("category", true) as any;
+      const category = parseChoice(LOG_CATEGORIES, interaction.options.getString("category", true), "Categoria log");
       const channel = interaction.options.getChannel("channel", true);
       const enabled = interaction.options.getBoolean("enabled") ?? true;
       setLoggingChannel(guildId, category, channel.id, enabled);
@@ -76,7 +78,7 @@ const command: SlashOnlyCommand = {
     }
 
     if (group === "ignore") {
-      const type = interaction.options.getString("type", true) as any;
+      const type = parseChoice(IGNORE_TARGET_TYPES, interaction.options.getString("type", true), "Tipo bersaglio");
       const id = interaction.options.getString("id", true);
       if (sub === "add") {
         addLoggingIgnore(guildId, type, id);

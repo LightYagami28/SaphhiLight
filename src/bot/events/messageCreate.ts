@@ -63,7 +63,7 @@ async function runPrefixCommand(client: Client, command: SimpleCommand, message:
     return;
   }
   try {
-    await command.execute(new PrefixContext(message as any, parsed.values));
+    await command.execute(new PrefixContext(message, parsed.values));
   } catch (err) {
     console.error(`[command:${command.name}]`, err);
     await message.reply({ embeds: [errorEmbed("Something went wrong running that command.")] });
@@ -77,7 +77,7 @@ async function runCustomCommand(client: Client, message: GuildMessage, name: str
   if (custom.channelRestrict.length && !custom.channelRestrict.includes(message.channelId)) return;
   if (checkCooldown(client, `custom:${custom.name}`, message.author.id, custom.cooldownSeconds) > 0) return;
 
-  await executeActions(custom.actions, { member: message.member!, channel: message.channel as any });
+  await executeActions(custom.actions, { member: message.member!, channel: message.channel });
   if (custom.autoDeleteSeconds) {
     setTimeout(() => message.delete().catch(() => null), custom.autoDeleteSeconds * 1000);
   }

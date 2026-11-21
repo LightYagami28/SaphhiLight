@@ -43,7 +43,7 @@ async function deliver(member: GuildMember, message: WelcomeMessage, role?: Role
   };
 
   const text = message.content.text ? applyVariables(message.content.text, vars) : undefined;
-  const payload = { content: text, embeds: (message.content.embeds as any[]) ?? [] };
+  const payload = { content: text, embeds: message.content.embeds ?? [] };
 
   const settings = message.settings;
   const send = async () => {

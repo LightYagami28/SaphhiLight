@@ -1,7 +1,7 @@
 import { PermissionFlagsBits, SlashCommandBuilder } from "discord.js";
 import { SlashOnlyCommand } from "@bot/structures/command";
 import { createWelcomeMessage, listWelcomeMessages, updateWelcomeMessage, deleteWelcomeMessage } from "@database/repositories/welcome";
-import { WELCOME_MESSAGE_TYPES } from "@shared/constants";
+import { WELCOME_MESSAGE_TYPES, parseChoice } from "@shared/constants";
 import { successEmbed, infoEmbed, errorEmbed } from "@bot/utils/embeds";
 
 const command: SlashOnlyCommand = {
@@ -42,7 +42,7 @@ const command: SlashOnlyCommand = {
     const sub = interaction.options.getSubcommand();
 
     if (sub === "create") {
-      const type = interaction.options.getString("type", true) as any;
+      const type = parseChoice(WELCOME_MESSAGE_TYPES, interaction.options.getString("type", true), "Tipo messaggio");
       const text = interaction.options.getString("text", true);
       const channel = interaction.options.getChannel("channel");
       const isDm = interaction.options.getBoolean("dm") ?? !channel;
@@ -63,7 +63,8 @@ const command: SlashOnlyCommand = {
     }
 
     if (sub === "list") {
-      const type = interaction.options.getString("type") as any;
+      const rawType = interaction.options.getString("type");
+      const type = rawType ? parseChoice(WELCOME_MESSAGE_TYPES, rawType, "Tipo messaggio") : undefined;
       const messages = listWelcomeMessages(guildId, type);
       if (!messages.length) return void interaction.reply({ embeds: [infoEmbed("No welcome messages configured.")] });
       const describe = (m: (typeof messages)[number]) => {
