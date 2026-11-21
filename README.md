@@ -1,4 +1,5 @@
 # SaphhiLight
+![CI](https://github.com/LightYagami28/SaphhiLight/actions/workflows/ci.yml/badge.svg) ![License](https://img.shields.io/github/license/LightYagami28/SaphhiLight) ![Stars](https://img.shields.io/github/stars/LightYagami28/SaphhiLight)
 
 A free, self-hosted, highly customizable multi-purpose Discord bot with a full web dashboard â
 moderation with a case system, auto-moderation (keyword/spam/AI), custom commands & message
