@@ -1,14 +1,28 @@
 # SaphhiLight
 ![License](https://img.shields.io/github/license/LightYagami28/SaphhiLight) ![Stars](https://img.shields.io/github/stars/LightYagami28/SaphhiLight)
 
-A free, self-hosted, highly customizable multi-purpose Discord bot with a full web dashboard â
+A free, self-hosted, highly customizable multi-purpose Discord bot with a full web dashboard —
 moderation with a case system, auto-moderation (keyword/spam/AI), custom commands & message
 templates, join roles, reaction roles, welcome messages, role connections, logging, social
 notifications (YouTube/Twitch/TikTok), Custom Branding (dedicated bot instances), and an in-house
 punishment appeals system. Built in TypeScript on discord.js v14. Proprietary software, all rights reserved (see [LICENSE](LICENSE)).
 
-Inspired by the feature set documented at [docs.sapph.xyz](https://docs.sapph.xyz) â this is an
+Inspired by the feature set documented at [docs.sapph.xyz](https://docs.sapph.xyz) — this is an
 independent, from-scratch implementation, not affiliated with that project.
+
+## Indice
+
+- [Stack](#stack)
+- [Cosa è implementato](#whats-implemented-vs-intentionally-out-of-scope)
+- [Setup](#setup)
+- [Configurazione](#configuring-the-bot)
+- [Sicurezza](#security-notes)
+- [Backup e billing](#daily-backups-supabase)
+- [Requisiti](#requirements)
+- [Test e controlli di qualità](#testing-and-quality-checks)
+- [Documentazione](#documentazione)
+- [Licenza](#license)
+- [Crediti](#crediti)
 
 ## Stack
 
@@ -22,27 +36,27 @@ independent, from-scratch implementation, not affiliated with that project.
 
 | Area | Status |
 |---|---|
-| Moderation (warn/mute/kick/ban, cases, immune roles, lock/purge, reports) | â Full |
-| Auto Moderation (keyword, spam, mention-spam, invite/link filters, Join Guard) | â Full |
-| AI AutoMod | â via OpenAI's moderation endpoint if `OPENAI_API_KEY` is set; otherwise the rule type simply never triggers |
-| Custom commands, message templates (buttons/select menus) | â Full |
-| Join Roles, Reaction Roles, Welcome Messages, Role Connections | â Full |
-| Logging | â Full (per-category channels, ignore lists) |
-| YouTube / Twitch notifications | â Full (RSS feed / Helix API polling) |
-| TikTok notifications | â ï¸ Best-effort only â TikTok has no public API for this; it scrapes the public profile page, which can break if TikTok changes their site |
-| Custom Branding (dedicated bot instance per server) | â Real multi-token bot runner + Stripe billing, but **you must create your own bot application per branded server** in the Discord Developer Portal and paste its token in â Discord doesn't allow minting bot accounts programmatically |
-| Appeals | â In-house equivalent (public web form + Discord review command), **not** an integration with the third-party `appeal.gg` service |
-| Dynamic/animated welcome images | â Not implemented (plain text/embed welcome messages only) |
-| Message Kit marketplace | â Not implemented (use `/template` export by copying its DB row manually if you want to share one) |
+| Moderation (warn/mute/kick/ban, cases, immune roles, lock/purge, reports) | ✅ Full |
+| Auto Moderation (keyword, spam, mention-spam, invite/link filters, Join Guard) | ✅ Full |
+| AI AutoMod | ✅ via OpenAI's moderation endpoint if `OPENAI_API_KEY` is set; otherwise the rule type simply never triggers |
+| Custom commands, message templates (buttons/select menus) | ✅ Full |
+| Join Roles, Reaction Roles, Welcome Messages, Role Connections | ✅ Full |
+| Logging | ✅ Full (per-category channels, ignore lists) |
+| YouTube / Twitch notifications | ✅ Full (RSS feed / Helix API polling) |
+| TikTok notifications | ⚠️ Best-effort only — TikTok has no public API for this; it scrapes the public profile page, which can break if TikTok changes their site |
+| Custom Branding (dedicated bot instance per server) | ✅ Real multi-token bot runner + Stripe billing, but **you must create your own bot application per branded server** in the Discord Developer Portal and paste its token in — Discord doesn't allow minting bot accounts programmatically |
+| Appeals | ✅ In-house equivalent (public web form + Discord review command), **not** an integration with the third-party `appeal.gg` service |
+| Dynamic/animated welcome images | ❌ Not implemented (plain text/embed welcome messages only) |
+| Message Kit marketplace | ❌ Not implemented (use `/template` export by copying its DB row manually if you want to share one) |
 
 ## Setup
 
 ### 1. Discord application
 
 1. Create an application at the [Discord Developer Portal](https://discord.com/developers/applications).
-2. **Bot** tab: create a bot, copy the token â `DISCORD_TOKEN`. Enable the **Server Members**,
+2. **Bot** tab: create a bot, copy the token → `DISCORD_TOKEN`. Enable the **Server Members**,
    **Message Content**, and **Presence** privileged intents.
-3. **OAuth2** tab: copy Client ID/Secret â `DISCORD_CLIENT_ID` / `DISCORD_CLIENT_SECRET`. Add a
+3. **OAuth2** tab: copy Client ID/Secret → `DISCORD_CLIENT_ID` / `DISCORD_CLIENT_SECRET`. Add a
    redirect URL matching `DISCORD_OAUTH_REDIRECT_URI` (e.g. `http://localhost:3000/auth/discord/callback`).
 4. Invite the bot with the `bot` + `applications.commands` scopes and at least: Manage Roles,
    Manage Channels, Kick/Ban Members, Moderate Members, Manage Messages, Read/Send Messages,
@@ -58,7 +72,7 @@ cp .env.example .env
 
 Fill in at minimum `DISCORD_TOKEN`, `DISCORD_CLIENT_ID`, `DISCORD_CLIENT_SECRET`, and a random
 `SESSION_SECRET` / `ENCRYPTION_KEY` (`openssl rand -hex 32`). Everything else (Stripe, Supabase,
-Twitch, OpenAI) is optional â those features degrade gracefully (log a warning / return 503) if
+Twitch, OpenAI) is optional — those features degrade gracefully (log a warning / return 503) if
 left unset.
 
 ### 3. Install & run
@@ -67,7 +81,7 @@ left unset.
 npm install
 npm run deploy-commands   # registers slash commands (set DEV_GUILD_IDS for instant registration while developing)
 npm run dev:bot           # bot, with hot reload
-npm run dev:dashboard     # dashboard, with hot reload â http://localhost:3000
+npm run dev:dashboard     # dashboard, with hot reload — http://localhost:3000
 ```
 
 Production:
@@ -93,7 +107,7 @@ Every module is configurable two ways:
 
 ## Security notes
 
-No software is "unhackable" â treat any claim otherwise as marketing. What's actually in place:
+No software is "unhackable" — treat any claim otherwise as marketing. What's actually in place:
 
 - Parameterized queries everywhere (no string-built SQL)
 - httpOnly, `SameSite=Lax` session cookies (custom SQLite-backed store, no extra native deps)
@@ -102,16 +116,16 @@ No software is "unhackable" â treat any claim otherwise as marketing. What'
 - Rate limiting on auth and API routes
 - OAuth tokens and branded bot tokens encrypted at rest (AES-256-GCM)
 - Every guild-scoped dashboard request re-verifies the caller's Manage Server permission live
-  against the Discord API â the guild ID in the URL is never trusted by itself
+  against the Discord API — the guild ID in the URL is never trusted by itself
 - Stripe webhook signatures verified before any billing state changes
 - `npm audit`: 0 known vulnerabilities in the dependency tree as of this build
 
-Run `npm audit` periodically and keep dependencies updated â that's an ongoing task, not a
+Run `npm audit` periodically and keep dependencies updated — that's an ongoing task, not a
 one-time checkbox.
 
 ## Daily backups (Supabase)
 
-Set `SUPABASE_URL` and `SUPABASE_SECRET_KEY` (service role â keep it server-side only) plus a
+Set `SUPABASE_URL` and `SUPABASE_SECRET_KEY` (service role — keep it server-side only) plus a
 storage bucket name (`SUPABASE_BACKUP_BUCKET`). The bot process will encrypt and upload the
 SQLite file on the `BACKUP_CRON` schedule (default: daily at 03:00), pruning backups older than
 `BACKUP_RETENTION_DAYS`.
@@ -141,6 +155,7 @@ La CI è in `.gitlab-ci.yml` (GitLab): lint, audit, test, build.
 ## Documentazione
 
 - [Indice documentazione](docs/README.md)
+- [ARCHITECTURE.md](ARCHITECTURE.md): struttura del codice e flussi principali
 - [SPEC.md](SPEC.md): specification (scope, architecture, data model, stack, limits, roadmap)
 - [docs/sviluppo.md](docs/sviluppo.md): development workflow and deploy notes
 - [CONTRIBUTING.md](CONTRIBUTING.md), [SECURITY.md](SECURITY.md), [CHANGELOG.md](CHANGELOG.md)
