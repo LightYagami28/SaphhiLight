@@ -1,5 +1,5 @@
 # SaphhiLight
-![CI](https://github.com/LightYagami28/SaphhiLight/actions/workflows/ci.yml/badge.svg) ![License](https://img.shields.io/github/license/LightYagami28/SaphhiLight) ![Stars](https://img.shields.io/github/stars/LightYagami28/SaphhiLight)
+![License](https://img.shields.io/github/license/LightYagami28/SaphhiLight) ![Stars](https://img.shields.io/github/stars/LightYagami28/SaphhiLight)
 
 A free, self-hosted, highly customizable multi-purpose Discord bot with a full web dashboard â
 moderation with a case system, auto-moderation (keyword/spam/AI), custom commands & message
@@ -136,19 +136,22 @@ npm test        # node:test suites in tests/
 npm audit
 ```
 
-CI (`.github/workflows/ci.yml`) runs the same steps on every pull request.
+La CI è in `.gitlab-ci.yml` (GitLab): lint, audit, test, build.
 
-## Documentation
+## Documentazione
 
+- [Indice documentazione](docs/README.md)
 - [SPEC.md](SPEC.md): specification (scope, architecture, data model, stack, limits, roadmap)
 - [docs/sviluppo.md](docs/sviluppo.md): development workflow and deploy notes
 - [CONTRIBUTING.md](CONTRIBUTING.md), [SECURITY.md](SECURITY.md), [CHANGELOG.md](CHANGELOG.md)
+- [ROADMAP.md](ROADMAP.md): stato al 2026-11-16
 
 ## License
 
 Proprietary, all rights reserved to Light. See [LICENSE](LICENSE).
 
-## Documentazione
+## Crediti
 
-- [Indice documentazione](docs/README.md)
-- [Documentation index](docs/README.md)
+- Light Yagami ([@LightYagami28](https://github.com/LightYagami28)): autore e manutentore.
+- Feature set ispirato a [docs.sapph.xyz](https://docs.sapph.xyz); implementazione indipendente, non affiliata.
+- Librerie e servizi usati: [ACKNOWLEDGMENTS.md](ACKNOWLEDGMENTS.md) e [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
