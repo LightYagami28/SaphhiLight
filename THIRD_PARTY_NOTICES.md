@@ -23,7 +23,6 @@ packages. Transitive dependencies follow their own licences (`npm ls --all`).
 | @types/express | 5.0.6 | MIT | sviluppo |
 | @types/express-session | 1.19.0 | MIT | sviluppo |
 | @types/node | 26.6.6 | MIT | sviluppo |
-| @types/node-cron | 3.0.11 | MIT | sviluppo |
 | tsx | 4.23.15 | MIT | sviluppo |
 | typescript | 7.0.2 | Apache-2.0 | sviluppo |
 
