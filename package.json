@@ -7,15 +7,16 @@
   "license": "UNLICENSED",
   "type": "commonjs",
   "scripts": {
-    "build": "tsc -p tsconfig.json && node scripts/resolve-path-aliases.mjs && node scripts/copy-assets.js",
+    "build": "tsc -p tsconfig.json && node scripts/resolve-path-aliases.mjs && node scripts/copy-assets.mjs",
     "dev:bot": "tsx watch src/bot/index.ts",
     "dev:dashboard": "tsx watch src/dashboard/index.ts",
     "start:bot": "node dist/bot/index.js",
     "start:dashboard": "node dist/dashboard/index.js",
     "deploy-commands": "tsx src/bot/deploy-commands.ts",
-    "lint": "tsc --noEmit -p tsconfig.json",
+    "lint": "tsc --noEmit -p tsconfig.json && eslint . --max-warnings 0",
     "test": "node scripts/coverage.mjs --no-coverage",
-    "test:coverage": "node scripts/coverage.mjs"
+    "test:coverage": "node scripts/coverage.mjs",
+    "lint:code": "eslint . --max-warnings 0"
   },
   "engines": {
     "node": ">=26"
@@ -40,15 +41,22 @@
     "undici": "$undici",
     "tar": "^7.5.23",
     "body-parser": "^2.4.0",
-    "ip-address": "^10.7.6"
+    "ip-address": "^10.7.6",
+    "typescript-eslint": {
+      "typescript": "$typescript"
+    }
   },
   "devDependencies": {
+    "@eslint/js": "10.0.1",
     "@types/better-sqlite3": "^9.6.0",
     "@types/express": "^5.0.6",
     "@types/express-session": "^1.19.0",
     "@types/node": "^26.6.12",
+    "eslint": "10.17.0",
+    "globals": "17.15.1",
     "tsx": "^4.23.16",
-    "typescript": "^7.1.2"
+    "typescript": "^7.1.2",
+    "typescript-eslint": "8.77.0"
   },
   "allowScripts": {
     "better-sqlite3@13.2.0": true,

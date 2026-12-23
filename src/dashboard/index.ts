@@ -109,7 +109,8 @@ app.use((req, res) => {
   res.status(404).send("Not found");
 });
 
-app.use((err: unknown, _req: express.Request, res: express.Response, _next: express.NextFunction) => {
+app.use((err: unknown, _req: express.Request, res: express.Response, next: express.NextFunction) => {
+  if (res.headersSent) return next(err);
   console.error("[dashboard] unhandled error", err);
   res.status(500).send("Something went wrong.");
 });

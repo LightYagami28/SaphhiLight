@@ -1,5 +1,5 @@
-const fs = require("node:fs");
-const path = require("node:path");
+import fs from "node:fs";
+import path from "node:path";
 
 function copyDir(src, dest) {
   if (!fs.existsSync(src)) return;
@@ -12,7 +12,7 @@ function copyDir(src, dest) {
   }
 }
 
-const root = path.join(__dirname, "..");
+const root = path.join(import.meta.dirname, "..");
 copyDir(path.join(root, "src", "database", "migrations"), path.join(root, "dist", "database", "migrations"));
 copyDir(path.join(root, "src", "dashboard", "views"), path.join(root, "dist", "dashboard", "views"));
 copyDir(path.join(root, "src", "dashboard", "public"), path.join(root, "dist", "dashboard", "public"));
