@@ -1,7 +1,10 @@
 import { join } from "node:path";
+import { createRequire } from "node:module";
 import { ClientEvents } from "discord.js";
 import { BotClient } from "@bot/structures/botClient";
 import { collectModuleFiles } from "./loadFiles";
+
+const requireModule = createRequire(__filename);
 
 export interface BotEvent<K extends keyof ClientEvents = keyof ClientEvents> {
   name: K;
@@ -12,8 +15,8 @@ export interface BotEvent<K extends keyof ClientEvents = keyof ClientEvents> {
 export function loadEvents(client: BotClient): void {
   const dir = join(__dirname, "..", "events");
   for (const file of collectModuleFiles(dir)) {
-    delete require.cache[require.resolve(file)];
-    const mod = require(file);
+    delete requireModule.cache[requireModule.resolve(file)];
+    const mod = requireModule(file);
     const event: BotEvent | undefined = mod.default ?? mod.event;
     if (!event) continue;
     const handler = (...args: unknown[]) =>

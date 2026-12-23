@@ -26,4 +26,4 @@ const coverageArgs = [
   "--test-reporter=spec",
   "--test-reporter-destination=stdout",
 ];
-run(process.execPath, ["--enable-source-maps", "--test", ...(withCoverage ? coverageArgs : []), `${out}/tests/*.test.js`]);
+run(process.execPath, ["--enable-source-maps", "--throw-deprecation", "--test", ...(withCoverage ? coverageArgs : []), `${out}/tests/*.test.js`]);

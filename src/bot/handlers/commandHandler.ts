@@ -1,15 +1,18 @@
 import path from "node:path";
+import { createRequire } from "node:module";
 import { BotClient } from "@bot/structures/botClient";
 import { BotCommand, commandName } from "@bot/structures/command";
 import { collectModuleFiles } from "./loadFiles";
+
+const requireModule = createRequire(__filename);
 
 export function loadCommands(client: BotClient): void {
   client.commands.clear();
   client.aliases.clear();
   const dir = path.join(__dirname, "..", "commands");
   for (const file of collectModuleFiles(dir)) {
-    delete require.cache[require.resolve(file)];
-    const mod = require(file);
+    delete requireModule.cache[requireModule.resolve(file)];
+    const mod = requireModule(file);
     const command: BotCommand | undefined = mod.default ?? mod.command;
     if (!command) continue;
     const name = commandName(command);
