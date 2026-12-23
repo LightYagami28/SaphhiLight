@@ -1,5 +1,5 @@
 # SaphhiLight
-![License](https://img.shields.io/github/license/LightYagami28/SaphhiLight) ![Stars](https://img.shields.io/github/stars/LightYagami28/SaphhiLight)
+![Linguaggio](https://img.shields.io/badge/Linguaggio-TypeScript-3178C6?logo=typescript&logoColor=white) ![Licenza](https://img.shields.io/badge/Licenza-Proprietaria-red) ![Versione](https://img.shields.io/badge/Versione-0.1.0-blue)
 
 A free, self-hosted, highly customizable multi-purpose Discord bot with a full web dashboard —
 moderation with a case system, auto-moderation (keyword/spam/AI), custom commands & message
