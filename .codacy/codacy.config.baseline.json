@@ -1,0 +1,30 @@
+{
+  "version": 1,
+  "metadata": {
+    "source": "local",
+    "provider": null,
+    "organization": null,
+    "repositoryId": null,
+    "repositoryName": null,
+    "createdAt": "2026-12-27T20:48:00.146Z",
+    "updatedAt": "2026-12-27T20:48:00.146Z",
+    "languages": [
+      "CSS",
+      "JSON",
+      "Javascript",
+      "Markdown",
+      "SQL",
+      "TypeScript",
+      "YAML"
+    ]
+  },
+  "tools": [
+    {
+      "toolId": "ESLint9",
+      "localConfigurationFile": "eslint.config.mjs",
+      "useLocalConfigurationFile": true,
+      "patterns": []
+    }
+  ],
+  "exclude": []
+}
